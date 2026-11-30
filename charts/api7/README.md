@@ -1,6 +1,6 @@
 # api7ee3
 
-![Version: 3.9.16](https://img.shields.io/badge/Version-3.9.16-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 3.9.25](https://img.shields.io/badge/AppVersion-3.9.25-informational?style=flat-square)
+![Version: 3.9.17](https://img.shields.io/badge/Version-3.9.17-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 3.9.25](https://img.shields.io/badge/AppVersion-3.9.25-informational?style=flat-square)
 
 A Helm chart for Kubernetes
 
@@ -80,6 +80,7 @@ A Helm chart for Kubernetes
 | dashboard_configuration.prometheus.whitelist[2] | string | `"/api/v1/format_query"` |  |
 | dashboard_configuration.prometheus.whitelist[3] | string | `"/api/v1/series"` |  |
 | dashboard_configuration.prometheus.whitelist[4] | string | `"/api/v1/labels"` |  |
+| dashboard_configuration.security.content_security_policy | string | `"default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"` |  |
 | dashboard_configuration.security.ip_restriction.allow_list | list | `[]` | empty means allow all |
 | dashboard_configuration.security.ip_restriction.deny_list | list | `[]` |  |
 | dashboard_configuration.security.ip_restriction.message | string | `"Access denied"` |  |
@@ -101,7 +102,7 @@ A Helm chart for Kubernetes
 | dashboard_configuration.server.tls.port | int | `7443` |  |
 | dashboard_configuration.session_options_config.max_age | int | `86400` |  |
 | dashboard_configuration.session_options_config.same_site | string | `"lax"` |  |
-| dashboard_configuration.session_options_config.secure | bool | `false` |  |
+| dashboard_configuration.session_options_config.secure | bool | `true` |  |
 | dashboard_configuration.telemetry.compression_level | int | `-1` |  |
 | dashboard_configuration.telemetry.enable | bool | `true` |  |
 | dashboard_configuration.telemetry.interval | int | `15` |  |
