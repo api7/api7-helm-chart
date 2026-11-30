@@ -2308,6 +2308,33 @@ entries:
     version: 3.10.0
   - apiVersion: v2
     appVersion: 3.9.25
+    created: "2026-11-30T03:01:40.090739347Z"
+    dependencies:
+    - condition: prometheus.builtin
+      name: prometheus
+      repository: https://charts.bitnami.com/bitnami
+      version: 0.5.1
+    - condition: postgresql.builtin
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 12.12.10
+    - condition: jaeger.builtin
+      name: jaeger
+      repository: https://jaegertracing.github.io/helm-charts
+      version: 4.4.7
+    description: A Helm chart for Kubernetes
+    digest: 8fd0b06a329b4bb9ef886330e8e7ecd31023ab8e5ec75942ec3e69f2ac969122
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: api7ee3
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/api7ee3-3.9.16/api7ee3-3.9.16.tgz
+    version: 3.9.16
+  - apiVersion: v2
+    appVersion: 3.9.25
     created: "2026-11-26T04:34:47.832935007Z"
     dependencies:
     - condition: prometheus.builtin
@@ -5349,6 +5376,25 @@ entries:
     version: 0.2.0
   - apiVersion: v2
     appVersion: 0.5.7
+    created: "2026-11-30T03:01:40.359802Z"
+    dependencies:
+    - condition: postgresql.builtin
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 12.12.10
+    description: A Helm chart for API7 Developer Portal Frontend
+    digest: c29b4e4b44d2efe139edf35e22dd036481d7b0ae0301a6ed32cb4ce3f83f34e7
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: developer-portal-fe
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/developer-portal-fe-0.1.1/developer-portal-fe-0.1.1.tgz
+    version: 0.1.1
+  - apiVersion: v2
+    appVersion: 0.5.7
     created: "2026-03-25T09:52:51.544364385Z"
     dependencies:
     - condition: postgresql.builtin
@@ -7682,4 +7728,4 @@ entries:
     urls:
     - https://github.com/api7/api7-helm-chart/releases/download/ngxdig-0.1.0/ngxdig-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-30T02:58:55.931152467Z"
+generated: "2026-11-30T03:01:40.360508332Z"
