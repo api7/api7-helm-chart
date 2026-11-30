@@ -369,7 +369,7 @@ dashboard_configuration:
       port: 6060
   session_options_config:
     same_site: "lax"  # means the value SameSiteNoneMode
-    secure: false
+    secure: true
     max_age: 86400
   log:
     # -- Allowed values: `debug`, `info`, `warn`, `error`
@@ -482,7 +482,7 @@ dashboard_configuration:
   #     endpoint: "$YOUR_AZURE_BLOB_ENDPOINT"
 
   security:
-    # content_security_policy: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    content_security_policy: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 
     # -- A list of network origins (IPv4 addresses, IPv4 CIDRs, IPv6 addresses or IPv6 CIDRs) from which to trust
     # request's headers("X-Forwarded-For", "X-Real-IP") that contain alternative client IP.
