@@ -65,13 +65,13 @@ apisix:
     # requests. If you enable the PROXY Protocol, you must use this port to receive HTTP requests with it.
     # When set, the port is also exposed on the gateway Service.
     listenHttpPort:
-    # -- (int) The nodePort of the PROXY Protocol HTTP port, only used if gateway.type is NodePort.
+    # -- (int) The nodePort of the PROXY Protocol HTTP port, only used if gateway.type is NodePort or LoadBalancer.
     # If not set, a random port will be assigned by Kubernetes.
     listenHttpNodePort:
     # -- (int) The HTTPS port that accepts the PROXY Protocol.
     # When set, the port is also exposed on the gateway Service.
     listenHttpsPort:
-    # -- (int) The nodePort of the PROXY Protocol HTTPS port, only used if gateway.type is NodePort.
+    # -- (int) The nodePort of the PROXY Protocol HTTPS port, only used if gateway.type is NodePort or LoadBalancer.
     # If not set, a random port will be assigned by Kubernetes.
     listenHttpsNodePort:
     # -- Accept the PROXY Protocol on every gateway.stream.tcp port. Acts as the default;
@@ -405,7 +405,7 @@ gateway:
     servicePort: 80
     # -- Container port the gateway listens on for HTTP traffic
     containerPort: 9080
-    # -- (int) The nodePort of kubernetes service, only used if gateway.type is NodePort. If not set, a random port will be assigned by Kubernetes.
+    # -- (int) The nodePort of kubernetes service, only used if gateway.type is NodePort or LoadBalancer. If not set, a random port will be assigned by Kubernetes.
     nodePort:
     # hostPort: 9080
     # backlog: 1024  # sets the backlog parameter in the listen() call that limits, the maximum length for the queue of pending connections. By default, backlog is set to -1 on FreeBSD, DragonFly BSD, and macOS, and to 511 on other platforms.
@@ -431,7 +431,7 @@ gateway:
     servicePort: 443
     # -- Container port the gateway listens on for HTTPS traffic
     containerPort: 9443
-    # -- (int) The nodePort of kubernetes service, only used if gateway.type is NodePort. If not set, a random port will be assigned by Kubernetes.
+    # -- (int) The nodePort of kubernetes service, only used if gateway.type is NodePort or LoadBalancer. If not set, a random port will be assigned by Kubernetes.
     nodePort:
     # hostPort: 9443
     # backlog: 1024
@@ -469,7 +469,7 @@ gateway:
     enabled: false
     # -- Use the stream proxy only, without enabling the HTTP subsystem
     only: false
-    # -- Whether to set nodePort to the same value as the TCP/UDP port when gateway.type is NodePort, make sure the nodePort to be in the valid NodePort range of kubernetes service.
+    # -- Whether to set nodePort to the same value as the TCP/UDP port when gateway.type is NodePort or LoadBalancer, make sure the nodePort to be in the valid NodePort range of kubernetes service.
     autoAssignNodePort: false
     tcp: []
       # - addr: 192.168.31.10:5432
@@ -805,7 +805,7 @@ serviceMonitor:
   metricPrefix: apisix_
   # -- container port where the metrics are exposed
   containerPort: 9091
-  # -- (int) The nodePort of kubernetes service, only used if gateway.type is NodePort. If not set, a random port will be assigned by Kubernetes.
+  # -- (int) The nodePort of kubernetes service, only used if gateway.type is NodePort or LoadBalancer. If not set, a random port will be assigned by Kubernetes.
   nodePort:
   # -- @param serviceMonitor.labels ServiceMonitor extra labels
   labels: {}

@@ -65,6 +65,27 @@ class GatewayServiceTest(unittest.TestCase):
                     self.assertEqual("clusterIP" in spec, bool(ip))
                     self.assertEqual(spec.get("clusterIP"), ip or None)
 
+    def test_node_ports(self):
+        for kind in ("ClusterIP", "NodePort", "LoadBalancer"):
+            for fixed in (False, True):
+                with self.subTest(kind=kind, fixed=fixed):
+                    spec = self.render(kind, fixed=fixed)
+                    actual = {p["name"]: p["nodePort"] for p in spec["ports"]
+                              if "nodePort" in p}
+                    expected = FIXED if fixed and kind != "ClusterIP" else {}
+                    self.assertEqual(actual, expected)
+
+    def test_stream_auto_assignment(self):
+        for kind in ("ClusterIP", "NodePort", "LoadBalancer"):
+            with self.subTest(kind=kind):
+                spec = self.render(kind, auto=True)
+                actual = {p["name"]: p["nodePort"] for p in spec["ports"]
+                          if "nodePort" in p}
+                expected = {} if kind == "ClusterIP" else {
+                    "proxy-tcp-0": 31000, "proxy-udp-0": 31001,
+                }
+                self.assertEqual(actual, expected)
+
     def test_headless_service(self):
         self.assertEqual(
             self.render("ClusterIP", "None").get("clusterIP"), "None",

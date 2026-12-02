@@ -49,7 +49,7 @@ spec:
   - name: apisix-gateway
     port: {{ .Values.gateway.http.servicePort }}
     targetPort: {{ .Values.gateway.http.containerPort }}
-    {{- if (and (eq .Values.gateway.type "NodePort") (not (empty .Values.gateway.http.nodePort))) }}
+    {{- if (and $setNodePorts (not (empty .Values.gateway.http.nodePort))) }}
     nodePort: {{ .Values.gateway.http.nodePort }}
     {{- end }}
     protocol: TCP
@@ -58,7 +58,7 @@ spec:
   - name: apisix-gateway-{{ .port | toString }}
     port: {{ .port }}
     targetPort: {{ .port }}
-    {{- if (and (eq $global.Values.gateway.type "NodePort") (not (empty .nodePort))) }}
+    {{- if (and $setNodePorts (not (empty .nodePort))) }}
     nodePort: {{ .nodePort }}
     {{- end }}
     protocol: TCP
@@ -67,7 +67,7 @@ spec:
   - name: apisix-gateway-tls
     port: {{ .Values.gateway.tls.servicePort }}
     targetPort: {{ .Values.gateway.tls.containerPort }}
-    {{- if (and (eq .Values.gateway.type "NodePort") (not (empty .Values.gateway.tls.nodePort))) }}
+    {{- if (and $setNodePorts (not (empty .Values.gateway.tls.nodePort))) }}
     nodePort: {{ .Values.gateway.tls.nodePort }}
     {{- end }}
     protocol: TCP
@@ -76,7 +76,7 @@ spec:
   - name: apisix-gateway-tls-{{ .port | toString }}
     port: {{ .port }}
     targetPort: {{ .port }}
-    {{- if (and (eq $global.Values.gateway.type "NodePort") (not (empty .nodePort))) }}
+    {{- if (and $setNodePorts (not (empty .nodePort))) }}
     nodePort: {{ .nodePort }}
     {{- end }}
   {{- end }}
@@ -84,7 +84,7 @@ spec:
   - name: apisix-gateway-pp
     port: {{ .Values.apisix.proxyProtocol.listenHttpPort }}
     targetPort: {{ .Values.apisix.proxyProtocol.listenHttpPort }}
-    {{- if (and (eq .Values.gateway.type "NodePort") (not (empty .Values.apisix.proxyProtocol.listenHttpNodePort))) }}
+    {{- if (and $setNodePorts (not (empty .Values.apisix.proxyProtocol.listenHttpNodePort))) }}
     nodePort: {{ .Values.apisix.proxyProtocol.listenHttpNodePort }}
     {{- end }}
     protocol: TCP
@@ -93,7 +93,7 @@ spec:
   - name: apisix-gateway-pp-tls
     port: {{ .Values.apisix.proxyProtocol.listenHttpsPort }}
     targetPort: {{ .Values.apisix.proxyProtocol.listenHttpsPort }}
-    {{- if (and (eq .Values.gateway.type "NodePort") (not (empty .Values.apisix.proxyProtocol.listenHttpsNodePort))) }}
+    {{- if (and $setNodePorts (not (empty .Values.apisix.proxyProtocol.listenHttpsNodePort))) }}
     nodePort: {{ .Values.apisix.proxyProtocol.listenHttpsNodePort }}
     {{- end }}
     protocol: TCP
@@ -102,7 +102,7 @@ spec:
   - name: prometheus
     port: {{ .Values.serviceMonitor.containerPort }}
     targetPort: {{ .Values.serviceMonitor.containerPort }}
-    {{- if (and (eq .Values.gateway.type "NodePort") (not (empty .Values.serviceMonitor.nodePort))) }}
+    {{- if (and $setNodePorts (not (empty .Values.serviceMonitor.nodePort))) }}
     nodePort: {{ .Values.serviceMonitor.nodePort }}
     {{- end }}
     protocol: TCP
@@ -121,7 +121,7 @@ spec:
     protocol: TCP
     port: {{ $entry.port | int }}
     targetPort: {{ $entry.port | int }}
-    {{- if eq $global.Values.gateway.type "NodePort" }}
+    {{- if $setNodePorts }}
     {{- if $global.Values.gateway.stream.autoAssignNodePort }}
     nodePort: {{ $entry.port | int }}
     {{- else if ne ($entry.nodePort | toString) "" }}
@@ -137,7 +137,7 @@ spec:
     protocol: UDP
     port: {{ $entry.port | int }}
     targetPort: {{ $entry.port | int }}
-    {{- if eq $global.Values.gateway.type "NodePort" }}
+    {{- if $setNodePorts }}
     {{- if $global.Values.gateway.stream.autoAssignNodePort }}
     nodePort: {{ $entry.port | int }}
     {{- else if ne ($entry.nodePort | toString) "" }}
