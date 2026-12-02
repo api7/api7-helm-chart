@@ -64,6 +64,7 @@ jobs:
       - name: Check aisix chart config against the gateway
         run: |
           python3 -c 'import yaml' 2>/dev/null || sudo apt-get install -y python3-yaml
+          python3 .github/scripts/check-gateway-service.py
           python3 .github/scripts/check-aisix-config-drift.py
 
       - name: Check aisix chart renders

@@ -1,5 +1,9 @@
 {{- $global := . -}}
 {{- if .Values.apisix.enabled }}
+{{- $setNodePorts := or (eq .Values.gateway.type "NodePort") (eq .Values.gateway.type "LoadBalancer") }}
+{{- if and $setNodePorts (eq .Values.gateway.clusterIP "None") }}
+{{- fail "gateway.clusterIP cannot be None for NodePort or LoadBalancer Services" }}
+{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -14,7 +18,10 @@ metadata:
     app.kubernetes.io/service: apisix-gateway
 spec:
   type: {{ .Values.gateway.type }}
-  {{- if or (eq .Values.gateway.type "NodePort") (eq .Values.gateway.type "LoadBalancer") }}
+  {{- with .Values.gateway.clusterIP }}
+  clusterIP: {{ . | quote }}
+  {{- end }}
+  {{- if $setNodePorts }}
   externalTrafficPolicy: {{ .Values.gateway.externalTrafficPolicy }}
   {{- end }}
   {{- if eq .Values.gateway.type "LoadBalancer" }}
