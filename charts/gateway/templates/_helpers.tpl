@@ -135,6 +135,24 @@ Output: JSON {"ports": [2000, 2001, ..., 2100]}
 {{- end -}}
 
 {{/*
+Validate a provided nodePort and render it only for NodePort/LoadBalancer Services.
+Empty and zero values request automatic allocation; atoi parses decimal strings.
+*/}}
+{{- define "gateway.nodePort" -}}
+{{- if ne .value nil -}}
+  {{- $port := .value | toString | trim -}}
+  {{- if $port -}}
+    {{- if not (regexMatch "^[0-9]+$" $port) -}}
+      {{- fail (printf "%s must contain only decimal digits" .field) -}}
+    {{- end -}}
+    {{- if and .enabled (ne (atoi $port) 0) -}}
+nodePort: {{ atoi $port }}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Normalize a TCP port list into expanded individual port entries for K8s resources.
 Handles integers, strings (with ranges), and map entries (with addr ranges).
 Input: the .tcp array from values
@@ -147,7 +165,7 @@ Output: JSON {"entries": [{"port": 9100, "nodePort": ""}, ...]}
   {{- $nodePort := "" -}}
   {{- if kindIs "map" $item -}}
     {{- $addrStr = $item.addr | toString -}}
-    {{- if hasKey $item "nodePort" -}}
+    {{- if and (hasKey $item "nodePort") (ne $item.nodePort nil) -}}
       {{- $nodePort = $item.nodePort | toString -}}
     {{- end -}}
   {{- else -}}
@@ -178,7 +196,7 @@ Output: JSON {"entries": [{"port": 9200, "nodePort": ""}, ...]}
   {{- $nodePort := "" -}}
   {{- if kindIs "map" $item -}}
     {{- $addrStr = $item.addr | toString -}}
-    {{- if hasKey $item "nodePort" -}}
+    {{- if and (hasKey $item "nodePort") (ne $item.nodePort nil) -}}
       {{- $nodePort = $item.nodePort | toString -}}
     {{- end -}}
   {{- else -}}

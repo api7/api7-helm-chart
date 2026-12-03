@@ -32,6 +32,37 @@ jobs:
           python -m pip install flake8==7.3.0
           git ls-files -z '*.py' | xargs -0 -r flake8 --isolated
 
+  gateway-service:
+    name: Gateway Service (Helm ${{ matrix.helm-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - helm-version: v3.22.1
+            sha256: 896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea
+          - helm-version: v4.2.4
+            sha256: c306b46f719b0a4da32d0f78ee21bf90ce8d602f15b22ab753f0674d1670a7f3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check gateway Service renders
+        env:
+          HELM_VERSION: ${{ matrix.helm-version }}
+          HELM_SHA256: ${{ matrix.sha256 }}
+        run: |
+          curl -fsSLo helm.tar.gz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_SHA256}  helm.tar.gz" | sha256sum --check
+          tar -xzf helm.tar.gz
+          export HELM_BIN="$PWD/linux-amd64/helm"
+          python -m pip install PyYAML
+          python .github/scripts/check-gateway-service.py
+
   helm:
     name: Helm chart
     runs-on: ubuntu-latest
@@ -94,6 +125,9 @@ jobs:
         with:
           version: v0.22.0
           node_image: kindest/node:v1.31.0
+
+      - name: Test gateway Service addressing in Kubernetes
+        run: KUBE_SERVICE_TEST=1 python3 .github/scripts/check-gateway-service.py GatewayServiceTest.test_kubernetes_service
 
       - name: Test install charts
         run: |

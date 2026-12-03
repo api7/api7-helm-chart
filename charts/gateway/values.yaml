@@ -65,14 +65,14 @@ apisix:
     # requests. If you enable the PROXY Protocol, you must use this port to receive HTTP requests with it.
     # When set, the port is also exposed on the gateway Service.
     listenHttpPort:
-    # -- (int) The nodePort of the PROXY Protocol HTTP port, only used if gateway.type is NodePort or LoadBalancer.
-    # If not set, a random port will be assigned by Kubernetes.
+    # -- (int/string) The nodePort of the PROXY Protocol HTTP port, only used if gateway.type is NodePort or LoadBalancer.
+    # Decimal strings are accepted; empty or zero lets Kubernetes allocate a port.
     listenHttpNodePort:
     # -- (int) The HTTPS port that accepts the PROXY Protocol.
     # When set, the port is also exposed on the gateway Service.
     listenHttpsPort:
-    # -- (int) The nodePort of the PROXY Protocol HTTPS port, only used if gateway.type is NodePort or LoadBalancer.
-    # If not set, a random port will be assigned by Kubernetes.
+    # -- (int/string) The nodePort of the PROXY Protocol HTTPS port, only used if gateway.type is NodePort or LoadBalancer.
+    # Decimal strings are accepted; empty or zero lets Kubernetes allocate a port.
     listenHttpsNodePort:
     # -- Accept the PROXY Protocol on every gateway.stream.tcp port. Acts as the default;
     # override per port with the `proxy_protocol` field on a gateway.stream.tcp entry.
@@ -376,7 +376,7 @@ deployment:
 gateway:
   # -- API7 Gateway service type for user access itself
   type: NodePort
-  # -- Fixed gateway cluster IP. Empty lets Kubernetes allocate one; immutable after creation. "None" is only valid with type ClusterIP.
+  # -- Fixed gateway cluster IP as a string (trimmed). Empty/null lets Kubernetes allocate one; immutable after creation. "None" (case-insensitive) requires type ClusterIP. Cannot be set with ExternalName.
   clusterIP: ""
   # -- Setting how the Service route external traffic.
   # If you want to keep the client source IP, you can set this to Local,
@@ -405,7 +405,7 @@ gateway:
     servicePort: 80
     # -- Container port the gateway listens on for HTTP traffic
     containerPort: 9080
-    # -- (int) The nodePort of kubernetes service, only used if gateway.type is NodePort or LoadBalancer. If not set, a random port will be assigned by Kubernetes.
+    # -- (int/string) The nodePort of kubernetes service, only used if gateway.type is NodePort or LoadBalancer. Decimal strings are accepted; empty or zero lets Kubernetes allocate a port.
     nodePort:
     # hostPort: 9080
     # backlog: 1024  # sets the backlog parameter in the listen() call that limits, the maximum length for the queue of pending connections. By default, backlog is set to -1 on FreeBSD, DragonFly BSD, and macOS, and to 511 on other platforms.
@@ -431,7 +431,7 @@ gateway:
     servicePort: 443
     # -- Container port the gateway listens on for HTTPS traffic
     containerPort: 9443
-    # -- (int) The nodePort of kubernetes service, only used if gateway.type is NodePort or LoadBalancer. If not set, a random port will be assigned by Kubernetes.
+    # -- (int/string) The nodePort of kubernetes service, only used if gateway.type is NodePort or LoadBalancer. Decimal strings are accepted; empty or zero lets Kubernetes allocate a port.
     nodePort:
     # hostPort: 9443
     # backlog: 1024
@@ -805,7 +805,7 @@ serviceMonitor:
   metricPrefix: apisix_
   # -- container port where the metrics are exposed
   containerPort: 9091
-  # -- (int) The nodePort of kubernetes service, only used if gateway.type is NodePort or LoadBalancer. If not set, a random port will be assigned by Kubernetes.
+  # -- (int/string) The nodePort of kubernetes service, only used if gateway.type is NodePort or LoadBalancer. Decimal strings are accepted; empty or zero lets Kubernetes allocate a port.
   nodePort:
   # -- @param serviceMonitor.labels ServiceMonitor extra labels
   labels: {}
