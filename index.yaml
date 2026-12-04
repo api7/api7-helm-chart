@@ -2,6 +2,28 @@ apiVersion: v1
 entries:
   aisix:
   - apiVersion: v2
+    appVersion: 1.13.0
+    created: "2026-12-04T07:33:31.099887726Z"
+    description: Helm chart for the AISIX AI gateway data plane
+    digest: ef1edd82860a247a4a919bc6b073be5eaeb9d318539b56a976c7747d50428ba3
+    home: https://api7.ai
+    keywords:
+    - ai-gateway
+    - llm
+    - gateway
+    - proxy
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: aisix
+    sources:
+    - https://github.com/api7/api7-helm-chart
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/aisix-1.13.0/aisix-1.13.0.tgz
+    version: 1.13.0
+  - apiVersion: v2
     appVersion: 1.12.1
     created: "2026-11-27T09:30:27.242149662Z"
     description: Helm chart for the AISIX AI gateway data plane
@@ -616,6 +638,25 @@ entries:
     - https://github.com/api7/api7-helm-chart/releases/download/aisix-cloud-0.1.0/aisix-cloud-0.1.0.tgz
     version: 0.1.0
   aisix-cp:
+  - apiVersion: v2
+    appVersion: 1.13.0
+    created: "2026-12-04T07:33:31.354472647Z"
+    dependencies:
+    - condition: postgresql.builtin
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 12.12.10
+    description: Helm chart for AISIX control plane (cp-api, dp-manager, dashboard)
+    digest: 02073095e9ddaff10b11735d23974a5b0cf6589c4b253088f68ac360a6184816
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: aisix-cp
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/aisix-cp-1.13.0/aisix-cp-1.13.0.tgz
+    version: 1.13.0
   - apiVersion: v2
     appVersion: 1.12.1
     created: "2026-11-27T09:30:27.450121671Z"
@@ -7828,4 +7869,4 @@ entries:
     urls:
     - https://github.com/api7/api7-helm-chart/releases/download/ngxdig-0.1.0/ngxdig-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-30T09:56:28.198455496Z"
+generated: "2026-12-04T07:33:31.355137782Z"
