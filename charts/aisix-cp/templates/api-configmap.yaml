@@ -62,7 +62,7 @@ data:
     audit:
       retention_days: {{ dig "audit" "retentionDays" 730 .Values.api | int }}
     organization:
-      require_invite_code: {{ dig "organization" "requireInviteCode" true .Values.api }}
+      require_invite_code: {{ dig "organization" "requireInviteCode" false .Values.api }}
     domain_verification:
       dns_server: {{ dig "domainVerification" "dnsServer" "" .Values.api | quote }}
     i18n:

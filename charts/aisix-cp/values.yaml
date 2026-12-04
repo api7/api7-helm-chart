@@ -319,14 +319,12 @@ api:
   ## bootstraps one `Default` organization and does not allow creating more.
   # @ignored
   organization:
-    # -- Every new organization needs a one-time invite code, including a
-    # second one by an existing owner. An operator issues codes inside the
+    # -- Require a one-time invite code for every new organization, including
+    # a second one by an existing owner. An operator issues codes inside the
     # cp-api pod: `kubectl exec deploy/<release>-aisix-cp-api -- cp-api
     # invite-code create --note <who it is for>` (also `list`, `revoke`).
-    # Signing up and joining an organization through a member invitation
-    # need no code. Set false to let anyone who signs up create
-    # organizations
-    requireInviteCode: true
+    # By default, anyone with a verified account can create organizations.
+    requireInviteCode: false
 
   ## Organization domain verification — AISIX Cloud only. An organization owner
   ## proves the organization controls a domain by publishing a DNS TXT
