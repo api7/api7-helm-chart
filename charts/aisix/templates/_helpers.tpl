@@ -162,7 +162,7 @@ listener points at the directory its Secret is mounted in.
 {{- if $listener.tls.secretName }}
 {{- $dir := include "aisix.proxyListenerTLSDir" $listener }}
 {{- $tls := dict "cert_file" (printf "%s/tls.crt" $dir) "key_file" (printf "%s/tls.key" $dir) }}
-{{- if hasKey $listener.tls "postQuantumKeyExchange" }}
+{{- if and (hasKey $listener.tls "postQuantumKeyExchange") (not (kindIs "invalid" $listener.tls.postQuantumKeyExchange)) }}
 {{- $_ := set $tls "post_quantum_key_exchange" $listener.tls.postQuantumKeyExchange }}
 {{- end }}
 {{- $_ := set $entry "tls" $tls }}
