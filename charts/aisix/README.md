@@ -628,6 +628,7 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | config.upstream.tls.ca_file | string | `nil` | Extra CA bundle, added to the platform trust store, for every upstream TLS handshake. Mount the file through `extraVolumes` |
 | config.upstream.tls.client_cert_file | string | `nil` | Client certificate for mutual TLS to upstreams |
 | config.upstream.tls.client_key_file | string | `nil` | Client key for mutual TLS to upstreams |
+| config.upstream.tls.post_quantum_key_exchange | bool | `true` | Enable hybrid post-quantum key exchange (X25519MLKEM768) on supported outbound HTTP, WebSocket, and MCP TLS 1.3 handshakes. Set false to restrict them to classical groups (X25519, secp256r1, secp384r1). Does not affect AWS SDK (Bedrock/S3) or Redis TLS stacks |
 | config.upstream.tls.verify | bool | `true` | Verify upstream certificates. false accepts any certificate — test use only |
 | configSecrets | object | `{}` | Configuration keys that hold a credential, each read from a Secret you supply and handed to the gateway as an environment variable (which overrides the config file), never written to the ConfigMap. Keyed by the configuration path: `cache.redis.url`, `cache.redis.username`, `cache.redis.password`, `ratelimit.redis.username` or `ratelimit.redis.password`. For example `{cache.redis.password: {secretName: redis-auth, key: password}}` |
 | containerPorts.admin | int | `3001` | Port the Admin API listener binds inside the container. Bound only when `admin.enabled` is true |

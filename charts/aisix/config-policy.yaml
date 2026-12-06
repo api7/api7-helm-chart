@@ -57,6 +57,7 @@ optional:
     - tls.client_cert_file
     - tls.client_key_file
     - tls.verify
+    - tls.post_quantum_key_exchange
   ratelimit.redis:
     - mode
     - nodes
@@ -68,6 +69,7 @@ optional:
     - tls.client_cert_file
     - tls.client_key_file
     - tls.verify
+    - tls.post_quantum_key_exchange
   proxy.url_rewrites[]:
     - name
     - hosts
