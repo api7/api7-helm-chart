@@ -32,3 +32,22 @@
   kubectl --namespace {{ .Release.Namespace }} port-forward $POD_NAME 7443:$CONTAINER_PORT
   {{- end }}
 {{- end }}
+
+2. Get the initial root administrator credentials (fresh installation):
+  Username: admin
+{{- if include "api7ee3.hasAdminInitialPasswordExtraEnv" . }}
+  Password: configured via dashboard.extraEnvVars (API7_ADMIN_INITIAL_PASSWORD)
+{{- else }}
+{{- $secretName := include "api7ee3.adminInitialPasswordSecretName" . }}
+{{- $secretKey := include "api7ee3.adminInitialPasswordSecretKey" . }}
+{{- $escapedSecretKey := $secretKey | replace "." "\\." }}
+  Password:
+    kubectl get secret --namespace {{ .Release.Namespace }} {{ $secretName }} -o jsonpath="{.data['{{ $escapedSecretKey }}']}" | base64 -d; echo
+{{- end }}
+
+  The initial password is a one-time password; you will be required to change it on first login.
+  After the admin account has been initialized, this setting is ignored on subsequent restarts and upgrades.
+
+3. Upgrading from an earlier release that still uses the legacy default admin password:
+  Sign-in for the default root account is blocked until you reset it out-of-band:
+    kubectl exec --namespace {{ .Release.Namespace }} deploy/{{ include "api7ee3.fullname" . }}-dashboard -- /usr/local/api7/api7-ee-dashboard password reset --username admin
