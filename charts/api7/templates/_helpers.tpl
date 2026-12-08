@@ -73,3 +73,39 @@ Usage:
         {{- tpl (.value | toYaml) .context }}
     {{- end}}
 {{- end -}}
+
+{{/*
+Secret name holding the initial root admin password.
+*/}}
+{{- define "api7ee3.adminInitialPasswordSecretName" -}}
+{{- $cfg := .Values.dashboard.adminInitialPassword | default dict -}}
+{{- if $cfg.existingSecret -}}
+{{- $cfg.existingSecret -}}
+{{- else -}}
+{{- printf "%s-admin-initial-password" (include "api7ee3.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Secret key holding the initial root admin password.
+*/}}
+{{- define "api7ee3.adminInitialPasswordSecretKey" -}}
+{{- $cfg := .Values.dashboard.adminInitialPassword | default dict -}}
+{{- default "password" $cfg.existingSecretKey -}}
+{{- end -}}
+
+{{/*
+Non-empty ("true") when dashboard.extraEnvVars already defines API7_ADMIN_INITIAL_PASSWORD.
+*/}}
+{{- define "api7ee3.hasAdminInitialPasswordExtraEnv" -}}
+{{- $found := false -}}
+{{- if .Values.dashboard.extraEnvVars -}}
+{{- $rendered := include "api7ee3.tplvalues.render" (dict "value" .Values.dashboard.extraEnvVars "context" $) -}}
+{{- range (fromYamlArray $rendered) -}}
+{{- if and (kindIs "map" .) (eq (index . "name") "API7_ADMIN_INITIAL_PASSWORD") -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if $found }}true{{ end -}}
+{{- end -}}

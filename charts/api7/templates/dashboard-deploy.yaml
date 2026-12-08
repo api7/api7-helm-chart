@@ -109,6 +109,13 @@ spec:
             {{- toYaml .Values.resources | nindent 12 }}
             {{- end }}
           env:
+          {{- if not (include "api7ee3.hasAdminInitialPasswordExtraEnv" .) }}
+            - name: API7_ADMIN_INITIAL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "api7ee3.adminInitialPasswordSecretName" . | quote }}
+                  key: {{ include "api7ee3.adminInitialPasswordSecretKey" . | quote }}
+          {{- end }}
           {{- if .Values.dashboard.extraEnvVars }}
           {{- include "api7ee3.tplvalues.render" (dict "value" .Values.dashboard.extraEnvVars "context" $) | nindent 12 }}
           {{- end }}
