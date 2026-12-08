@@ -1916,6 +1916,33 @@ entries:
     version: 0.0.1
   api7ee3:
   - apiVersion: v2
+    appVersion: 3.10.12
+    created: "2026-12-08T12:05:12.111076597Z"
+    dependencies:
+    - condition: prometheus.builtin
+      name: prometheus
+      repository: https://charts.bitnami.com/bitnami
+      version: 0.5.1
+    - condition: postgresql.builtin
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 12.12.10
+    - condition: jaeger.builtin
+      name: jaeger
+      repository: https://jaegertracing.github.io/helm-charts
+      version: 4.4.7
+    description: A Helm chart for Kubernetes
+    digest: 6088a2a4aeb060224d60e77344f18a4fc4e8c1b271bcb02382037ba8a826bcc4
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: api7ee3
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/api7ee3-3.10.19/api7ee3-3.10.19.tgz
+    version: 3.10.19
+  - apiVersion: v2
     appVersion: 3.10.11
     created: "2026-12-08T06:56:57.205797537Z"
     dependencies:
@@ -5609,6 +5636,25 @@ entries:
     version: 0.1.0
   gateway:
   - apiVersion: v2
+    appVersion: 3.10.12
+    created: "2026-12-08T12:05:12.376654823Z"
+    dependencies:
+    - condition: etcd.enabled
+      name: etcd
+      repository: https://charts.bitnami.com/bitnami
+      version: 8.7.7
+    description: A Helm chart for API7 Gateway
+    digest: 06cb2adf16d97adefa6d960828de9d0fa3c1a6b04edcdd0a83db45dbfb3de2a4
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: gateway
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/gateway-3.10.21/gateway-3.10.21.tgz
+    version: 3.10.21
+  - apiVersion: v2
     appVersion: 3.10.11
     created: "2026-11-19T12:15:58.657427864Z"
     dependencies:
@@ -7942,4 +7988,4 @@ entries:
     urls:
     - https://github.com/api7/api7-helm-chart/releases/download/ngxdig-0.1.0/ngxdig-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-08T06:56:57.206410869Z"
+generated: "2026-12-08T12:05:12.377371659Z"
