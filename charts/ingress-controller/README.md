@@ -1,6 +1,6 @@
 # api7-ingress-controller
 
-![Version: 0.1.28](https://img.shields.io/badge/Version-0.1.28-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.2.1](https://img.shields.io/badge/AppVersion-2.2.1-informational?style=flat-square)
+![Version: 0.1.29](https://img.shields.io/badge/Version-0.1.29-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.2.1](https://img.shields.io/badge/AppVersion-2.2.1-informational?style=flat-square)
 
 Ingress Controller for API7
 
@@ -28,6 +28,12 @@ helm upgrade [RELEASE_NAME] api7/api7-ingress-controller --namespace [NAMESPACE]
 Skipping this does not fail. `helm upgrade` reports success and the controller silently stops
 reconciling anything whose CRD it did not get.
 
+### To 0.1.29
+
+The adc sidecar moves from 0.30.2 to 0.33.1, the Rust implementation. Its probes are now
+configurable through `adc.livenessProbe` and `adc.readinessProbe`. The readiness probe timeout
+defaults to 10s instead of the Kubernetes default of 1s.
+
 ### To 0.1.26 (api7-ingress-controller 2.2.0)
 
 Gateway API moves to v1.6.0, where `v1alpha2` is no longer served: change your own TCPRoute,
@@ -42,8 +48,10 @@ the controller recommends 1.31+ and only warns below it.
 |-----|------|---------|-------------|
 | adc.image.pullPolicy | string | `"IfNotPresent"` |  |
 | adc.image.repository | string | `"ghcr.io/api7/adc"` |  |
-| adc.image.tag | string | `"0.30.2"` |  |
+| adc.image.tag | string | `"0.33.1"` |  |
+| adc.livenessProbe | object | `{"initialDelaySeconds":10,"periodSeconds":10,"timeoutSeconds":10}` | Liveness probe timing of the adc sidecar (/healthz/ready on port 3001) |
 | adc.logLevel | string | `"info"` |  |
+| adc.readinessProbe | object | `{"initialDelaySeconds":5,"periodSeconds":5,"timeoutSeconds":10}` | Readiness probe timing of the adc sidecar (/healthz/ready on port 3001) |
 | adc.resources | object | `{}` |  |
 | adc.securityContext | object | `{}` |  |
 | autoscaling.enabled | bool | `false` |  |
