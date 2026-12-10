@@ -24,6 +24,12 @@ helm upgrade [RELEASE_NAME] api7/api7-ingress-controller --namespace [NAMESPACE]
 Skipping this does not fail. `helm upgrade` reports success and the controller silently stops
 reconciling anything whose CRD it did not get.
 
+### To 0.1.29
+
+The adc sidecar moves from 0.30.2 to 0.33.1, the Rust implementation. Its probes are now
+configurable through `adc.livenessProbe` and `adc.readinessProbe`. The readiness probe timeout
+defaults to 10s instead of the Kubernetes default of 1s.
+
 ### To 0.1.26 (api7-ingress-controller 2.2.0)
 
 Gateway API moves to v1.6.0, where `v1alpha2` is no longer served: change your own TCPRoute,
