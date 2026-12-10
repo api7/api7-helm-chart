@@ -1344,6 +1344,26 @@ entries:
   api7-ingress-controller:
   - apiVersion: v2
     appVersion: 2.2.1
+    created: "2026-12-10T00:46:35.22286337Z"
+    description: Ingress Controller for API7
+    digest: d14f36744527dea4ad41de8fac50d5850e6e985934ffdf4c7ff99c69232a32b3
+    keywords:
+    - ingress
+    - api7
+    - crd
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: api7-ingress-controller
+    sources:
+    - https://github.com/api7/api7-helm-chart
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/api7-ingress-controller-0.1.29/api7-ingress-controller-0.1.29.tgz
+    version: 0.1.29
+  - apiVersion: v2
+    appVersion: 2.2.1
     created: "2026-09-10T06:49:43.090622398Z"
     description: Ingress Controller for API7
     digest: 101f899df35a0f090400a08545b3424abde3a4dc973b7a01a5dd1c9641f3e15f
@@ -7988,4 +8008,4 @@ entries:
     urls:
     - https://github.com/api7/api7-helm-chart/releases/download/ngxdig-0.1.0/ngxdig-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-08T12:05:12.377371659Z"
+generated: "2026-12-10T00:46:35.22319486Z"
