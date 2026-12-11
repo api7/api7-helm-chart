@@ -101,6 +101,9 @@ spec:
             {{- toYaml .Values.resources | nindent 12 }}
             {{- end }}
           env:
+          {{- with (include "api7ee3.encryptionKeyringEnv" (dict "context" $ "extraEnvVars" .Values.dp_manager.extraEnvVars)) }}
+            {{- . | nindent 12 }}
+          {{- end }}
           {{- if .Values.dp_manager.advertiseFromPodIP }}
           # Each replica advertises its own address for diagnostic agent
           # sessions. The ConfigMap cannot do this -- every replica reads the

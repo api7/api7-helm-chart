@@ -109,6 +109,9 @@ spec:
             {{- toYaml .Values.resources | nindent 12 }}
             {{- end }}
           env:
+          {{- with (include "api7ee3.encryptionKeyringEnv" (dict "context" $ "extraEnvVars" .Values.dashboard.extraEnvVars)) }}
+            {{- . | nindent 12 }}
+          {{- end }}
           {{- if not (include "api7ee3.hasAdminInitialPasswordExtraEnv" .) }}
             - name: API7_ADMIN_INITIAL_PASSWORD
               valueFrom:

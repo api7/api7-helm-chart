@@ -252,6 +252,9 @@ A Helm chart for Kubernetes
 | dp_manager_service.tlsPort | int | `7943` |  |
 | dp_manager_service.trafficDistribution | string | `""` | Service traffic distribution preference (e.g. PreferSameZone). Empty omits the field. Supported values depend on the Kubernetes version and feature gates. |
 | dp_manager_service.type | string | `"ClusterIP"` |  |
+| encryption | object | `{"existingSecret":"","existingSecretKey":"keyring"}` | Control-plane database at-rest encryption (AES-256-GCM), off by default. The keyring is a comma-separated list of 32-byte keys (`base64:<base64>` or a raw 32-byte string); the first encrypts new writes, every listed key can decrypt. Keep it in a Secret, e.g.   kubectl create secret generic api7-encryption-keyring \     --from-literal=keyring="base64:$(openssl rand -base64 32)" Enable it in its own rollout, never with an upgrade (older binaries read encrypted values as plain text): upgrade every component first, then set the keyring on every component and restart them all, then run `api7-ee-dashboard encryption re-encrypt`. Once enabled, keep the keyring through later upgrades. To rotate, prepend the new key on every component and restart them all before re-encrypting. Run re-encrypt again until it reports nothing left before removing an old key. |
+| encryption.existingSecret | string | `""` | Name of an existing Kubernetes Secret holding the at-rest encryption keyring. When set, API7_ENCRYPTION_KEYRING is injected into dashboard, dp-manager and developer-portal pods. Leave empty to keep the built-in legacy key. |
+| encryption.existingSecretKey | string | `"keyring"` | Key within `existingSecret` holding the keyring string. |
 | file_server.enabled | bool | `false` |  |
 | file_server.extraEnvVars | list | `[]` |  |
 | file_server.extraVolumeMounts | list | `[]` |  |

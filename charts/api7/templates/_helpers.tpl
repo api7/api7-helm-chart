@@ -109,3 +109,36 @@ Non-empty ("true") when dashboard.extraEnvVars already defines API7_ADMIN_INITIA
 {{- end -}}
 {{- if $found }}true{{ end -}}
 {{- end -}}
+
+{{/*
+Non-empty ("true") when a component's extraEnvVars already defines API7_ENCRYPTION_KEYRING.
+*/}}
+{{- define "api7ee3.hasEncryptionKeyringExtraEnv" -}}
+{{- $found := false -}}
+{{- if .extraEnvVars -}}
+{{- $rendered := include "api7ee3.tplvalues.render" (dict "value" .extraEnvVars "context" .context) -}}
+{{- range (fromYamlArray $rendered) -}}
+{{- if and (kindIs "map" .) (eq (index . "name") "API7_ENCRYPTION_KEYRING") -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if $found }}true{{ end -}}
+{{- end -}}
+
+{{/*
+Inject API7_ENCRYPTION_KEYRING from a pre-existing Secret when encryption.existingSecret is configured
+and the component's extraEnvVars does not already define API7_ENCRYPTION_KEYRING.
+Usage: include "api7ee3.encryptionKeyringEnv" (dict "context" $ "extraEnvVars" .Values.<component>.extraEnvVars)
+*/}}
+{{- define "api7ee3.encryptionKeyringEnv" -}}
+{{- $ctx := .context -}}
+{{- $cfg := $ctx.Values.encryption | default dict -}}
+{{- if and $cfg.existingSecret (not (include "api7ee3.hasEncryptionKeyringExtraEnv" .)) -}}
+- name: API7_ENCRYPTION_KEYRING
+  valueFrom:
+    secretKeyRef:
+      name: {{ $cfg.existingSecret | quote }}
+      key: {{ default "keyring" $cfg.existingSecretKey | quote }}
+{{- end -}}
+{{- end -}}
