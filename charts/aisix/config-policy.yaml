@@ -39,6 +39,7 @@ secrets:
   - cache.redis.password
   - ratelimit.redis.username
   - ratelimit.redis.password
+  - id_signing_key
 
 # Sub-keys of the blocks that are off unless written (`null` in values.yaml)
 # and of the elements of lists of structs (`<path>[]`), other than the owned

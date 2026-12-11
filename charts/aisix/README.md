@@ -194,6 +194,31 @@ place and nothing tells the gateway. Apply it with:
 kubectl rollout restart deploy/<release>-aisix -n <namespace>
 ```
 
+### Files, batches and fine-tuning
+
+The gateway signs the id of every file, batch and fine-tuning job it hands out,
+so that only the API key that created the object, or another key of its team,
+can use it. In standalone mode the signing secret is yours to supply: at least
+32 bytes, the same on every replica, kept in a Secret and named under
+`configSecrets`. Without it `/v1/files`, `/v1/batches` and
+`/v1/fine_tuning/jobs` answer 503; nothing else is affected. Replacing the
+secret invalidates every id handed out under the old one.
+
+```sh
+kubectl -n aisix create secret generic aisix-id-signing-key \
+  --from-literal=secret="$(openssl rand -base64 32)"
+```
+
+```yaml
+configSecrets:
+  id_signing_key:
+    secretName: aisix-id-signing-key
+    key: secret
+```
+
+A gateway connected to a control plane receives the secret from it and needs
+none of this.
+
 ### What is not available
 
 Standalone mode has no control plane, so there is no console, no usage or budget
@@ -536,8 +561,9 @@ configSecrets:
 ```
 
 `configSecrets` accepts `cache.redis.url`, `cache.redis.username`,
-`cache.redis.password`, `ratelimit.redis.username` and
-`ratelimit.redis.password`.
+`cache.redis.password`, `ratelimit.redis.username`,
+`ratelimit.redis.password` and `id_signing_key` (see
+[Files, batches and fine-tuning](#files-batches-and-fine-tuning)).
 
 `extraEnvVars` is for system-level environment variables such as `TZ`, and for
 the variables a standalone resources file references. An `AISIX_*` variable set
@@ -629,7 +655,7 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | config.upstream.tls.client_cert_file | string | `nil` | Client certificate for mutual TLS to upstreams |
 | config.upstream.tls.client_key_file | string | `nil` | Client key for mutual TLS to upstreams |
 | config.upstream.tls.verify | bool | `true` | Verify upstream certificates. false accepts any certificate — test use only |
-| configSecrets | object | `{}` | Configuration keys that hold a credential, each read from a Secret you supply and handed to the gateway as an environment variable (which overrides the config file), never written to the ConfigMap. Keyed by the configuration path: `cache.redis.url`, `cache.redis.username`, `cache.redis.password`, `ratelimit.redis.username` or `ratelimit.redis.password`. For example `{cache.redis.password: {secretName: redis-auth, key: password}}` |
+| configSecrets | object | `{}` | Configuration keys that hold a credential, each read from a Secret you supply and handed to the gateway as an environment variable (which overrides the config file), never written to the ConfigMap. Keyed by the configuration path: `cache.redis.url`, `cache.redis.username`, `cache.redis.password`, `ratelimit.redis.username`, `ratelimit.redis.password` or `id_signing_key` (the secret standalone mode signs file, batch and fine-tuning job ids with). For example `{cache.redis.password: {secretName: redis-auth, key: password}}` |
 | containerPorts.admin | int | `3001` | Port the Admin API listener binds inside the container. Bound only when `admin.enabled` is true |
 | containerPorts.metrics | int | `9090` | Port the Prometheus metrics listener binds inside the container |
 | containerPorts.proxy | int | `3000` | Port the proxy listener binds inside the container. Nothing binds it when `listeners` is set — that list then carries every proxy port, and the gateway keeps requiring this address only to ignore it. The image carries the `CAP_NET_BIND_SERVICE` file capability, so a privileged port works without running as root — see `securityContext` below |
