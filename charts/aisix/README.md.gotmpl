@@ -188,6 +188,34 @@ place and nothing tells the gateway. Apply it with:
 kubectl rollout restart deploy/<release>-aisix -n <namespace>
 ```
 
+### Files, batches, fine-tuning and videos
+
+The gateway signs the id of every file, batch, fine-tuning job and video it
+hands out, so that only the API key that created the object, or another key of
+its team, can use it. The same secret seals the reasoning state it carries
+across protocol conversion on `/v1/responses` and `/v1/messages`. In
+standalone mode the signing secret is yours to supply: at least 32 bytes, the
+same on every replica, kept in a Secret and named under `configSecrets`.
+Without it `/v1/files`, `/v1/batches`, `/v1/fine_tuning/jobs` and `/v1/videos`
+answer 503 `id_signing_key_unavailable`, and that reasoning state is not
+carried; nothing else is affected. Replacing the secret invalidates every id
+handed out under the old one.
+
+```sh
+kubectl -n aisix create secret generic aisix-id-signing-key \
+  --from-literal=secret="$(openssl rand -base64 32)"
+```
+
+```yaml
+configSecrets:
+  id_signing_key:
+    secretName: aisix-id-signing-key
+    key: secret
+```
+
+A gateway connected to a control plane receives the secret from it and needs
+none of this.
+
 ### What is not available
 
 Standalone mode has no control plane, so there is no console, no usage or budget
@@ -530,8 +558,9 @@ configSecrets:
 ```
 
 `configSecrets` accepts `cache.redis.url`, `cache.redis.username`,
-`cache.redis.password`, `ratelimit.redis.username` and
-`ratelimit.redis.password`.
+`cache.redis.password`, `ratelimit.redis.username`,
+`ratelimit.redis.password` and `id_signing_key` (see
+[Files, batches, fine-tuning and videos](#files-batches-fine-tuning-and-videos)).
 
 `extraEnvVars` is for system-level environment variables such as `TZ`, and for
 the variables a standalone resources file references. An `AISIX_*` variable set

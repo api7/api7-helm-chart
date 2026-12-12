@@ -429,8 +429,9 @@ config:
 # supply and handed to the gateway as an environment variable (which
 # overrides the config file), never written to the ConfigMap. Keyed by the
 # configuration path: `cache.redis.url`, `cache.redis.username`,
-# `cache.redis.password`, `ratelimit.redis.username` or
-# `ratelimit.redis.password`. For example
+# `cache.redis.password`, `ratelimit.redis.username`,
+# `ratelimit.redis.password` or `id_signing_key` (the secret standalone mode
+# signs file, batch, fine-tuning job and video ids with). For example
 # `{cache.redis.password: {secretName: redis-auth, key: password}}`
 configSecrets: {}
 
