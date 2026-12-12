@@ -138,5 +138,15 @@ check "a KEDA cpu trigger keeps an explicit metricType" \
   query 'next(d for d in docs if d["kind"] == "ScaledObject")["spec"]["triggers"][0]["metricType"] == "AverageValue"' --set keda.enabled=true --set autoscaling.enabled=false --set 'keda.triggers[0].type=cpu' --set 'keda.triggers[0].metricType=AverageValue' --set-string 'keda.triggers[0].metadata.value=500m'
 check "a KEDA prometheus trigger needs no request" \
   renders --set keda.enabled=true --set autoscaling.enabled=false --set 'keda.triggers[0].type=prometheus' --set 'keda.triggers[0].metadata.serverAddress=http://p:9090' --set 'keda.triggers[0].metadata.query=up' --set-string 'keda.triggers[0].metadata.threshold=1'
+check "upstream.tls.post_quantum_key_exchange defaults to true" \
+  query 'cfg["upstream"]["tls"]["post_quantum_key_exchange"] is True'
+check "upstream.tls.post_quantum_key_exchange accepts false" \
+  query 'cfg["upstream"]["tls"]["post_quantum_key_exchange"] is False' --set config.upstream.tls.post_quantum_key_exchange=false
+check "listener tls omits post_quantum_key_exchange when postQuantumKeyExchange is unset" \
+  query '"post_quantum_key_exchange" not in cfg["proxy"]["listeners"][0]["tls"]' -f "$chart/ci/listeners-values.yaml"
+check "listener tls.postQuantumKeyExchange renders post_quantum_key_exchange in proxy.listeners" \
+  query 'cfg["proxy"]["listeners"][0]["tls"]["post_quantum_key_exchange"] is False' -f "$chart/ci/listeners-values.yaml" --set 'listeners[0].tls.postQuantumKeyExchange=false'
+check "listener tls.postQuantumKeyExchange=null omits post_quantum_key_exchange" \
+  query '"post_quantum_key_exchange" not in cfg["proxy"]["listeners"][0]["tls"]' -f "$chart/ci/listeners-values.yaml" -f <(printf 'listeners:\n  - name: https\n    containerPort: 3443\n    servicePort: 443\n    tls:\n      secretName: aisix-ci-proxy-tls\n      postQuantumKeyExchange: null\n')
 
 [ "$fails" -eq 0 ] || { echo "$fails render check(s) failed"; exit 1; }
