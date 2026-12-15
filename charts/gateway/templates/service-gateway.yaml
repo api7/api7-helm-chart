@@ -1,5 +1,22 @@
 {{- $global := . -}}
 {{- if .Values.apisix.enabled }}
+{{- $setNodePorts := or (eq .Values.gateway.type "NodePort") (eq .Values.gateway.type "LoadBalancer") }}
+{{- $clusterIP := "" }}
+{{- if ne .Values.gateway.clusterIP nil }}
+{{- if not (kindIs "string" .Values.gateway.clusterIP) }}
+{{- fail "gateway.clusterIP must be a string" }}
+{{- end }}
+{{- $clusterIP = .Values.gateway.clusterIP | trim }}
+{{- end }}
+{{- if and $clusterIP (eq .Values.gateway.type "ExternalName") }}
+{{- fail "gateway.clusterIP cannot be set for ExternalName Services" }}
+{{- end }}
+{{- if eq (lower $clusterIP) "none" }}
+{{- if ne .Values.gateway.type "ClusterIP" }}
+{{- fail "gateway.clusterIP cannot be None unless gateway.type is ClusterIP" }}
+{{- end }}
+{{- $clusterIP = "None" }}
+{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -14,6 +31,9 @@ metadata:
     app.kubernetes.io/service: apisix-gateway
 spec:
   type: {{ .Values.gateway.type }}
+  {{- with $clusterIP }}
+  clusterIP: {{ . | quote }}
+  {{- end }}
   {{- if or (eq .Values.gateway.type "NodePort") (eq .Values.gateway.type "LoadBalancer") }}
   externalTrafficPolicy: {{ .Values.gateway.externalTrafficPolicy }}
   {{- end }}
@@ -42,62 +62,48 @@ spec:
   - name: apisix-gateway
     port: {{ .Values.gateway.http.servicePort }}
     targetPort: {{ .Values.gateway.http.containerPort }}
-    {{- if (and (eq .Values.gateway.type "NodePort") (not (empty .Values.gateway.http.nodePort))) }}
-    nodePort: {{ .Values.gateway.http.nodePort }}
-    {{- end }}
+    {{- include "gateway.nodePort" (dict "value" .Values.gateway.http.nodePort "field" "gateway.http.nodePort" "enabled" $setNodePorts) | nindent 4 }}
     protocol: TCP
   {{- end }}
-  {{- range .Values.gateway.http.additionalContainerPorts }}
+  {{- range $index, $entry := .Values.gateway.http.additionalContainerPorts }}
   - name: apisix-gateway-{{ .port | toString }}
     port: {{ .port }}
     targetPort: {{ .port }}
-    {{- if (and (eq $global.Values.gateway.type "NodePort") (not (empty .nodePort))) }}
-    nodePort: {{ .nodePort }}
-    {{- end }}
+    {{- include "gateway.nodePort" (dict "value" .nodePort "field" (printf "gateway.http.additionalContainerPorts.%d.nodePort" $index) "enabled" $setNodePorts) | nindent 4 }}
     protocol: TCP
   {{- end }}
   {{- if or .Values.gateway.tls.enabled }}
   - name: apisix-gateway-tls
     port: {{ .Values.gateway.tls.servicePort }}
     targetPort: {{ .Values.gateway.tls.containerPort }}
-    {{- if (and (eq .Values.gateway.type "NodePort") (not (empty .Values.gateway.tls.nodePort))) }}
-    nodePort: {{ .Values.gateway.tls.nodePort }}
-    {{- end }}
+    {{- include "gateway.nodePort" (dict "value" .Values.gateway.tls.nodePort "field" "gateway.tls.nodePort" "enabled" $setNodePorts) | nindent 4 }}
     protocol: TCP
   {{- end }}
-  {{- range .Values.gateway.tls.additionalContainerPorts }}
+  {{- range $index, $entry := .Values.gateway.tls.additionalContainerPorts }}
   - name: apisix-gateway-tls-{{ .port | toString }}
     port: {{ .port }}
     targetPort: {{ .port }}
-    {{- if (and (eq $global.Values.gateway.type "NodePort") (not (empty .nodePort))) }}
-    nodePort: {{ .nodePort }}
-    {{- end }}
+    {{- include "gateway.nodePort" (dict "value" .nodePort "field" (printf "gateway.tls.additionalContainerPorts.%d.nodePort" $index) "enabled" $setNodePorts) | nindent 4 }}
   {{- end }}
   {{- if .Values.apisix.proxyProtocol.listenHttpPort }}
   - name: apisix-gateway-pp
     port: {{ .Values.apisix.proxyProtocol.listenHttpPort }}
     targetPort: {{ .Values.apisix.proxyProtocol.listenHttpPort }}
-    {{- if (and (eq .Values.gateway.type "NodePort") (not (empty .Values.apisix.proxyProtocol.listenHttpNodePort))) }}
-    nodePort: {{ .Values.apisix.proxyProtocol.listenHttpNodePort }}
-    {{- end }}
+    {{- include "gateway.nodePort" (dict "value" .Values.apisix.proxyProtocol.listenHttpNodePort "field" "apisix.proxyProtocol.listenHttpNodePort" "enabled" $setNodePorts) | nindent 4 }}
     protocol: TCP
   {{- end }}
   {{- if .Values.apisix.proxyProtocol.listenHttpsPort }}
   - name: apisix-gateway-pp-tls
     port: {{ .Values.apisix.proxyProtocol.listenHttpsPort }}
     targetPort: {{ .Values.apisix.proxyProtocol.listenHttpsPort }}
-    {{- if (and (eq .Values.gateway.type "NodePort") (not (empty .Values.apisix.proxyProtocol.listenHttpsNodePort))) }}
-    nodePort: {{ .Values.apisix.proxyProtocol.listenHttpsNodePort }}
-    {{- end }}
+    {{- include "gateway.nodePort" (dict "value" .Values.apisix.proxyProtocol.listenHttpsNodePort "field" "apisix.proxyProtocol.listenHttpsNodePort" "enabled" $setNodePorts) | nindent 4 }}
     protocol: TCP
   {{- end }}
   {{- if .Values.serviceMonitor.enabled }}
   - name: prometheus
     port: {{ .Values.serviceMonitor.containerPort }}
     targetPort: {{ .Values.serviceMonitor.containerPort }}
-    {{- if (and (eq .Values.gateway.type "NodePort") (not (empty .Values.serviceMonitor.nodePort))) }}
-    nodePort: {{ .Values.serviceMonitor.nodePort }}
-    {{- end }}
+    {{- include "gateway.nodePort" (dict "value" .Values.serviceMonitor.nodePort "field" "serviceMonitor.nodePort" "enabled" $setNodePorts) | nindent 4 }}
     protocol: TCP
   {{- end }}
   {{- if .Values.api7ee.status_endpoint.enabled }}
@@ -114,13 +120,11 @@ spec:
     protocol: TCP
     port: {{ $entry.port | int }}
     targetPort: {{ $entry.port | int }}
-    {{- if eq $global.Values.gateway.type "NodePort" }}
+    {{- $nodePort := $entry.nodePort }}
     {{- if $global.Values.gateway.stream.autoAssignNodePort }}
-    nodePort: {{ $entry.port | int }}
-    {{- else if ne ($entry.nodePort | toString) "" }}
-    nodePort: {{ $entry.nodePort }}
+    {{- $nodePort = $entry.port }}
     {{- end }}
-    {{- end }}
+    {{- include "gateway.nodePort" (dict "value" $nodePort "field" (printf "gateway.stream.tcp.%d.nodePort" $index) "enabled" $setNodePorts) | nindent 4 }}
   {{- end }}
   {{- end }}
   {{- if (gt (len .Values.gateway.stream.udp) 0) }}
@@ -130,13 +134,11 @@ spec:
     protocol: UDP
     port: {{ $entry.port | int }}
     targetPort: {{ $entry.port | int }}
-    {{- if eq $global.Values.gateway.type "NodePort" }}
+    {{- $nodePort := $entry.nodePort }}
     {{- if $global.Values.gateway.stream.autoAssignNodePort }}
-    nodePort: {{ $entry.port | int }}
-    {{- else if ne ($entry.nodePort | toString) "" }}
-    nodePort: {{ $entry.nodePort }}
+    {{- $nodePort = $entry.port }}
     {{- end }}
-    {{- end }}
+    {{- include "gateway.nodePort" (dict "value" $nodePort "field" (printf "gateway.stream.udp.%d.nodePort" $index) "enabled" $setNodePorts) | nindent 4 }}
   {{- end }}
   {{- end }}
   {{- end }}
