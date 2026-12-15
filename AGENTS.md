@@ -81,7 +81,7 @@ The gateway chart's `values.yaml`/configmap mirror the gateway's `conf/config-de
 - dynamic service discovery (`api7_discovery`, K8s/Nacos) — configured per gateway group in the Dashboard
 - the enabled `plugins` / `stream_plugins` list — CP manages it through the etcd `/plugins` key, including custom plugins
 
-When adding values, keep defaults identical to `config-default.yaml` so a default render changes nothing. To verify a rendered config is valid, extract `config.yaml` from the rendered configmap and run it through the real image: `docker run --rm --entrypoint sh -v $PWD/config.yaml:/usr/local/apisix/conf/config.yaml api7/api7-ee-3-gateway:<ver> -c 'apisix init'` — the config schema is validated at init.
+When adding values, keep defaults identical to `config-default.yaml` so a default render changes nothing. To verify a rendered config is valid, extract `config.yaml` from the rendered configmap and run it through the real image: `docker run --rm --entrypoint sh -v $PWD/config.yaml:/usr/local/apisix/conf/config.yaml api7/api-gateway:<ver> -c 'apisix init'` — the config schema is validated at init.
 
 ## aisix chart: application settings are explicit values rendered to a ConfigMap
 
