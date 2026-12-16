@@ -1,6 +1,6 @@
 # aisix
 
-![Version: 1.13.0](https://img.shields.io/badge/Version-1.13.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.13.0](https://img.shields.io/badge/AppVersion-1.13.0-informational?style=flat-square)
+![Version: 1.14.0](https://img.shields.io/badge/Version-1.14.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.14.0](https://img.shields.io/badge/AppVersion-1.14.0-informational?style=flat-square)
 
 Helm chart for the AISIX AI gateway data plane
 
@@ -194,6 +194,34 @@ place and nothing tells the gateway. Apply it with:
 ```sh
 kubectl rollout restart deploy/<release>-aisix -n <namespace>
 ```
+
+### Files, batches, fine-tuning and videos
+
+The gateway signs the id of every file, batch, fine-tuning job and video it
+hands out, so that only the API key that created the object, or another key of
+its team, can use it. The same secret seals the reasoning state it carries
+across protocol conversion on `/v1/responses` and `/v1/messages`. In
+standalone mode the signing secret is yours to supply: at least 32 bytes, the
+same on every replica, kept in a Secret and named under `configSecrets`.
+Without it `/v1/files`, `/v1/batches`, `/v1/fine_tuning/jobs` and `/v1/videos`
+answer 503 `id_signing_key_unavailable`, and that reasoning state is not
+carried; nothing else is affected. Replacing the secret invalidates every id
+handed out under the old one.
+
+```sh
+kubectl -n aisix create secret generic aisix-id-signing-key \
+  --from-literal=secret="$(openssl rand -base64 32)"
+```
+
+```yaml
+configSecrets:
+  id_signing_key:
+    secretName: aisix-id-signing-key
+    key: secret
+```
+
+A gateway connected to a control plane receives the secret from it and needs
+none of this.
 
 ### What is not available
 
@@ -537,8 +565,9 @@ configSecrets:
 ```
 
 `configSecrets` accepts `cache.redis.url`, `cache.redis.username`,
-`cache.redis.password`, `ratelimit.redis.username` and
-`ratelimit.redis.password`.
+`cache.redis.password`, `ratelimit.redis.username`,
+`ratelimit.redis.password` and `id_signing_key` (see
+[Files, batches, fine-tuning and videos](#files-batches-fine-tuning-and-videos)).
 
 `extraEnvVars` is for system-level environment variables such as `TZ`, and for
 the variables a standalone resources file references. An `AISIX_*` variable set
@@ -626,7 +655,7 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | config.observability.service_name | string | `"aisix"` | Service name reported in telemetry |
 | config.outbound.ssrf_protection.allowed_hosts | list | `[]` | Hosts such a request may reach although they resolve to a non-public address, as `host` or `host:port` (IPv6 with a port as `[addr]:port`). Behind a fake-ip DNS that maps public names into 198.18.0.0/15, list those hosts here |
 | config.outbound.ssrf_protection.enabled | bool | `true` | Only reach publicly routable addresses on a request to a URL the operator did not choose: a URL an API caller supplied (the media download), or an OAuth endpoint or document an MCP server's metadata names on another scheme, host or port than the server's `url`. false turns the check off and ignores `allowed_hosts` |
-| config.proxy.expose_debug_headers | bool | `false` | Send the debug response headers on `/v1/chat/completions` (`x-aisix-call-id`, `x-aisix-served-by`, `x-aisix-route`, `x-aisix-cache*`). Off by default because they reveal which model behind a model group answered |
+| config.proxy.expose_debug_headers | bool | `false` | Send the debug response headers on `/v1/chat/completions`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses` and Gemini `generateContent` / `streamGenerateContent`: `x-aisix-call-id`, `x-aisix-served-by`, `x-aisix-route` and, where the response cache applies (chat completions and Gemini), `x-aisix-cache*`. Off by default because they reveal which model behind a model group answered |
 | config.proxy.real_ip.header | string | `"x-forwarded-for"` | Header carrying the client IP |
 | config.proxy.real_ip.recursive | bool | `false` | Walk the header right to left past every trusted proxy |
 | config.proxy.real_ip.trusted_proxies | list | `[]` | CIDRs (or bare IPs) of proxies trusted to set the client-IP header. A peer in this list may also open the connection with a PROXY protocol v1/v2 header (an L4 load balancer that rewrites the source address); the header's source address then stands in for the TCP peer, including for the client-IP header trust check. Detection is automatic on every proxy listener; a header from any other peer closes the connection |
@@ -653,8 +682,9 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | config.upstream.tls.ca_file | string | `nil` | Extra CA bundle, added to the platform trust store, for every upstream TLS handshake. Mount the file through `extraVolumes` |
 | config.upstream.tls.client_cert_file | string | `nil` | Client certificate for mutual TLS to upstreams |
 | config.upstream.tls.client_key_file | string | `nil` | Client key for mutual TLS to upstreams |
+| config.upstream.tls.post_quantum_key_exchange | bool | `true` | Enable hybrid post-quantum key exchange (X25519MLKEM768) on supported outbound HTTP, WebSocket, and MCP TLS 1.3 handshakes. Set false to restrict them to classical groups (X25519, secp256r1, secp384r1). Does not affect AWS SDK (Bedrock/S3) or Redis TLS stacks |
 | config.upstream.tls.verify | bool | `true` | Verify upstream certificates. false accepts any certificate — test use only |
-| configSecrets | object | `{}` | Configuration keys that hold a credential, each read from a Secret you supply and handed to the gateway as an environment variable (which overrides the config file), never written to the ConfigMap. Keyed by the configuration path: `cache.redis.url`, `cache.redis.username`, `cache.redis.password`, `ratelimit.redis.username` or `ratelimit.redis.password`. For example `{cache.redis.password: {secretName: redis-auth, key: password}}` |
+| configSecrets | object | `{}` | Configuration keys that hold a credential, each read from a Secret you supply and handed to the gateway as an environment variable (which overrides the config file), never written to the ConfigMap. Keyed by the configuration path: `cache.redis.url`, `cache.redis.username`, `cache.redis.password`, `ratelimit.redis.username`, `ratelimit.redis.password` or `id_signing_key` (the secret standalone mode signs file, batch, fine-tuning job and video ids with). For example `{cache.redis.password: {secretName: redis-auth, key: password}}` |
 | containerPorts.admin | int | `3001` | Port the Admin API listener binds inside the container. Bound only when `admin.enabled` is true |
 | containerPorts.metrics | int | `9090` | Port the Prometheus metrics listener binds inside the container |
 | containerPorts.proxy | int | `3000` | Port the proxy listener binds inside the container. Nothing binds it when `listeners` is set — that list then carries every proxy port, and the gateway keeps requiring this address only to ignore it. The image carries the `CAP_NET_BIND_SERVICE` file capability, so a privileged port works without running as root — see `securityContext` below |
