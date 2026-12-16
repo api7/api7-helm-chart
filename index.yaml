@@ -3,6 +3,28 @@ entries:
   aisix:
   - apiVersion: v2
     appVersion: 1.14.0
+    created: "2026-12-16T13:51:13.090707934Z"
+    description: Helm chart for the AISIX AI gateway data plane
+    digest: 7604dfd194d8725db603192d4f013b7eec413448be1136c9b2f7157352ebf139
+    home: https://api7.ai
+    keywords:
+    - ai-gateway
+    - llm
+    - gateway
+    - proxy
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: aisix
+    sources:
+    - https://github.com/api7/api7-helm-chart
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/aisix-1.14.1/aisix-1.14.1.tgz
+    version: 1.14.1
+  - apiVersion: v2
+    appVersion: 1.14.0
     created: "2026-12-16T09:42:55.74340284Z"
     description: Helm chart for the AISIX AI gateway data plane
     digest: 633e803d894268ed151a5bce7e5bb4fb27f4e3fdda0003f1a37914511b418baa
@@ -8049,4 +8071,4 @@ entries:
     urls:
     - https://github.com/api7/api7-helm-chart/releases/download/ngxdig-0.1.0/ngxdig-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-16T09:42:56.250981989Z"
+generated: "2026-12-16T13:51:13.091090314Z"
