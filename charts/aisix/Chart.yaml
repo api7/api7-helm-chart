@@ -2,7 +2,7 @@ apiVersion: v2
 name: aisix
 description: Helm chart for the AISIX AI gateway data plane
 type: application
-version: 1.14.0
+version: 1.14.1
 appVersion: "1.14.0"
 
 keywords:
