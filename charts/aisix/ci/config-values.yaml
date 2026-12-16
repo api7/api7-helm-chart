@@ -30,5 +30,7 @@ config:
         rewrite: "/mcp/$1"
   upstream:
     pool_idle_timeout_secs: 15
+    tls:
+      post_quantum_key_exchange: false
   etcd:
     request_timeout_ms: 10000
