@@ -35,6 +35,20 @@ check() {
 
 renders() { render "$@" >/dev/null; }
 
+# notes_say <fixed string> <helm args...>: NOTES.txt (only an install renders
+# it) contains the string.
+notes_say() {
+  local want=$1
+  shift
+  helm install ci "$chart" --dry-run=client "${base[@]}" "$@" | sed -n '/^NOTES:/,$p' | grep -qF -- "$want"
+}
+notes_lack() {
+  local unwanted=$1 out
+  shift
+  out=$(helm install ci "$chart" --dry-run=client "${base[@]}" "$@" | sed -n '/^NOTES:/,$p')
+  [ -n "$out" ] && ! grep -qF -- "$unwanted" <<<"$out"
+}
+
 refuses() {
   local want=$1
   shift
@@ -105,6 +119,24 @@ check "admin enabled: file binds the port, keys come from the chart Secret as en
 check "admin with existingSecret reads that Secret and renders none of its own" \
   query 'env["AISIX_ADMIN__ADMIN_KEYS"]["valueFrom"]["secretKeyRef"] == {"name": "my-admin", "key": "keys"} and not any(d["kind"] == "Secret" and d["metadata"]["name"].endswith("-admin") for d in docs)' \
   -f "$chart/ci/standalone-values.yaml" --set admin.enabled=true --set admin.existingSecret=my-admin --set admin.existingSecretKey=keys
+admin_tls=("${admin_on[@]}" --set admin.tls.secretName=admin-cert)
+check "admin.tls.secretName serves the Admin API over TLS from that Secret, mounted read-only where the file points" \
+  query 'cfg["admin"]["tls"] == {"cert_file": "/etc/aisix/admin-tls/tls.crt", "key_file": "/etc/aisix/admin-tls/tls.key"} and {"name": "admin-tls", "secret": {"secretName": "admin-cert"}} in pod["volumes"] and {"name": "admin-tls", "mountPath": "/etc/aisix/admin-tls", "readOnly": True} in pod["containers"][0]["volumeMounts"]' \
+  "${admin_tls[@]}"
+check "admin.tls.postQuantumKeyExchange renders post_quantum_key_exchange in admin.tls" \
+  query 'cfg["admin"]["tls"]["post_quantum_key_exchange"] is False' "${admin_tls[@]}" --set admin.tls.postQuantumKeyExchange=false
+check "admin.tls is ignored while the Admin API is off" \
+  query 'cfg["admin"] == {"enabled": False} and "admin-tls" not in vols' -f "$chart/ci/standalone-values.yaml" --set admin.tls.secretName=admin-cert
+check "a release whose values predate admin.tls renders plain HTTP" \
+  query '"tls" not in cfg["admin"] and "admin-tls" not in vols' "${admin_on[@]}" -f <(printf 'admin:\n  tls: null\n')
+check "NOTES say the Admin API is not exposed while it is off" \
+  notes_say "The admin API is not exposed" -f "$chart/ci/standalone-values.yaml"
+check "NOTES point at the admin Service over HTTP when the Admin API is on" \
+  notes_say "curl http://localhost:3001/admin/v1/models" "${admin_on[@]}"
+check "NOTES point at the admin Service over HTTPS with admin.tls" \
+  notes_say "curl -k https://localhost:3001/admin/v1/models" "${admin_tls[@]}"
+check "NOTES no longer claim the Admin API is not exposed when it is on" \
+  notes_lack "not exposed" "${admin_on[@]}"
 check "admin enabled without keys is refused" \
   refuses "admin.enabled requires admin keys" -f "$chart/ci/standalone-values.yaml" --set admin.enabled=true
 check "admin enabled with a control plane is refused" \

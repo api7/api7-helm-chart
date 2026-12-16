@@ -19,7 +19,17 @@ It runs standalone, serving the resources declared in
 {{ include "aisix.standaloneResourcesPath" . }}
 {{- if .Values.standalone.existingSecret }} (from Secret {{ .Values.standalone.existingSecret }}){{ end }}
 {{- if .Values.standalone.existingConfigMap }} (from ConfigMap {{ .Values.standalone.existingConfigMap }}){{ end }}.
+{{- if include "aisix.adminEnabled" . }}
+{{- $adminScheme := ternary "https" "http" (not (empty (include "aisix.adminTLS" .))) }}
+The Admin API is served over {{ $adminScheme | upper }}{{ if include "aisix.adminTLS" . }} (certificate from Secret {{ .Values.admin.tls.secretName }}){{ end }} on the
+{{ include "aisix.fullname" . }}-admin Service, port {{ .Values.admin.service.port }}. It is read-only; resources are
+declarative. Query it with one of the admin keys:
+
+  kubectl port-forward svc/{{ include "aisix.fullname" . }}-admin {{ .Values.admin.service.port }}:{{ .Values.admin.service.port }} -n {{ .Release.Namespace }}
+  curl{{ if include "aisix.adminTLS" . }} -k{{ end }} {{ $adminScheme }}://localhost:{{ .Values.admin.service.port }}/admin/v1/models -H "Authorization: Bearer <admin-key>"
+{{- else }}
 The admin API is not exposed; resources are declarative.
+{{- end }}
 
 The gateway re-reads that file on SIGHUP only, which this chart never sends.
 {{- if .Values.standalone.resources }}
