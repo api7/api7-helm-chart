@@ -548,10 +548,19 @@ extraEnvVarsSecret: aisix-runtime-env
 Every key of that Secret is imported into the container with `envFrom`, so the
 keys must be valid environment variable names. `extraEnvVarsCM` does the same
 for a ConfigMap; it is rendered before the Secret, so the Secret wins on a key
-both define. The chart's own variables and `extraEnvVars` still win over a key
-of the same name, because Kubernetes applies `env` after `envFrom`. Editing the
-Secret or ConfigMap does not roll the pods — restart the Deployment to pick up
-a change.
+both define. The scope is the same as for `extraEnvVars`: gateway settings
+belong in `config`. The variables the chart sets in `env`, and `extraEnvVars`,
+win over a key of the same name, because Kubernetes applies `env` after
+`envFrom`. Most chart-managed settings are in the config file rather than in
+`env`, though, so an `AISIX_*` key in these sources overrides the config file,
+just as one in `extraEnvVars` does. Editing the Secret or ConfigMap does not
+roll the pods — restart the Deployment to pick up a change.
+
+Keep `AISIX_MANAGED__CP_CERT_PEM`, `AISIX_MANAGED__CP_KEY_PEM` and
+`AISIX_MANAGED__CP_CA_PEM` under `extraEnvVars`, never in `extraEnvVarsSecret`
+or `extraEnvVarsCM`: the chart cannot read those sources when it renders, so it
+would still mount the control-plane bundle as files, and the gateway refuses to
+start with both a PEM and a file for the same slot.
 
 Overriding a variable the chart sets itself through `extraEnvVars` is only a
 compatibility path for existing deployments, and the `extraEnvVars` value still
