@@ -159,8 +159,8 @@ api:
   # this API directly, such as a frontend-only PR preview. An entry is a bare
   # origin (https://host[:port]), or `https://*` plus a suffix naming at least
   # three labels (`https://*-api7ai.vercel.app`) — a PR preview's host carries
-  # the branch name, so an exact list would mean redeploying cp-api for every
-  # pull request. Read the suffix as collision-resistance, NOT as a guarantee:
+  # a per-deployment hash, so an exact list would mean redeploying cp-api for
+  # every push. Read the suffix as collision-resistance, NOT as a guarantee:
   # it is a byte suffix, and on a shared host like `.vercel.app` another
   # account can claim a name ending the same way, so a grant that needs a real
   # boundary belongs on a domain you control. Every entry must be spelled the
@@ -230,7 +230,8 @@ api:
   # the right that is not one of these proxies. Empty — the default — uses
   # the address of whatever connected to cp-api, so behind an ingress every
   # client shares the ingress's rate-limit budget and audit events and the
-  # access log record the ingress. List only proxies you
+  # access log record the ingress; cp-api logs a warning the first time it
+  # sees X-Forwarded-For while this is empty. List only proxies you
   # run: a range listed here can name any client address it likes.
   trustedProxies: []
   # -- Hand the session token to a cross-site console client (a
@@ -525,11 +526,13 @@ secrets:
   # -- Identifier recorded alongside every value encrypted with the current
   # master key, so a future key rotation can tell the generations apart
   masterKeyID: "env:default"
-  # -- Decrypt-only master keys during a master-key rotation, as
+  # -- Decrypt-only master keys left by earlier master-key rotations, as
   # `<masterKeyID>: <base64 key>` — the id the key was recorded under
   # (lowercase letters, digits, ":" and "-") and the key itself. Rotate by
-  # moving the current masterKey / masterKeyID here and setting new ones;
-  # remove an entry once nothing is encrypted under it any more
+  # moving the current masterKey / masterKeyID here and setting new ones.
+  # Keep every entry configured and backed up: nothing moves stored values
+  # to the new key, and removing an entry makes every value still
+  # encrypted under it unreadable
   retiredMasterKeys: {}
 
 ## @section PostgreSQL

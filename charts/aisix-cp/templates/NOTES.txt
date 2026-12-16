@@ -72,15 +72,19 @@ Connect a data-plane (managed mode):
   release: dp-manager puts it in its server certificate, and without it the
   certificate covers only localhost, so the gateway rejects the connection.
 
-  Then run the DP container (replace <node-ip> and <node-port>):
+  Then run the DP container (replace <node-ip> and <node-port>).
+  <tls-dir> holds the gateway certificate's cert.pem, key.pem and ca.pem,
+  written and handed to the gateway's user as the console's Docker install
+  snippet does:
 
     docker run -d --name aisix-dp --restart unless-stopped --stop-timeout 45 \
+      -v <tls-dir>:/etc/aisix/mtls:ro,z \
       -e AISIX_CONFIG_PATH=/etc/aisix/config.managed.yaml \
       -e AISIX_MANAGED__CP_BASE_URL=https://<node-ip>:<node-port> \
       -e AISIX_MANAGED__CP_ETCD_ENDPOINT=<node-ip>:<node-port> \
-      -e AISIX_MANAGED__CP_CERT_PEM='<client-cert-pem>' \
-      -e AISIX_MANAGED__CP_KEY_PEM='<client-key-pem>' \
-      -e AISIX_MANAGED__CP_CA_PEM='<ca-cert-pem>' \
+      -e AISIX_MANAGED__CP_CERT_FILE=/etc/aisix/mtls/cert.pem \
+      -e AISIX_MANAGED__CP_KEY_FILE=/etc/aisix/mtls/key.pem \
+      -e AISIX_MANAGED__CP_CA_FILE=/etc/aisix/mtls/ca.pem \
       -v aisix-mtls:/var/lib/aisix \
       -p 3000:3000 \
       {{ .Values.api.dpImage | default (printf "docker.io/api7/aisix:%s" .Chart.AppVersion) }}
