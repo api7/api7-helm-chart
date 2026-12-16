@@ -100,7 +100,8 @@ chart-managed Secret — a Secret rather than a ConfigMap because provider keys 
 credentials. Credentials do not have to live in your values file even so: a
 `${VAR}` reference is resolved from the container's environment when the file
 loads, so the value itself can come from `extraEnvVars` or from a Secret you
-manage separately.
+manage separately — point `extraEnvVarsSecret` at it and every key arrives as an
+environment variable.
 
 ```yaml
 controlPlane:
@@ -543,6 +544,30 @@ configSecrets:
 the variables a standalone resources file references. An `AISIX_*` variable set
 there still overrides the file, as it always has.
 
+When the variables already live in a Secret, name it with `extraEnvVarsSecret`
+instead of listing each key under `extraEnvVars`:
+
+```yaml
+extraEnvVarsSecret: aisix-runtime-env
+```
+
+Every key of that Secret is imported into the container with `envFrom`, so the
+keys must be valid environment variable names. `extraEnvVarsCM` does the same
+for a ConfigMap; it is rendered before the Secret, so the Secret wins on a key
+both define. The scope is the same as for `extraEnvVars`: gateway settings
+belong in `config`. The variables the chart sets in `env`, and `extraEnvVars`,
+win over a key of the same name, because Kubernetes applies `env` after
+`envFrom`. Most chart-managed settings are in the config file rather than in
+`env`, though, so an `AISIX_*` key in these sources overrides the config file,
+just as one in `extraEnvVars` does. Editing the Secret or ConfigMap does not
+roll the pods — restart the Deployment to pick up a change.
+
+Keep `AISIX_MANAGED__CP_CERT_PEM`, `AISIX_MANAGED__CP_KEY_PEM` and
+`AISIX_MANAGED__CP_CA_PEM` under `extraEnvVars`, never in `extraEnvVarsSecret`
+or `extraEnvVarsCM`: the chart cannot read those sources when it renders, so it
+would still mount the control-plane bundle as files, and the gateway refuses to
+start with both a PEM and a file for the same slot.
+
 Overriding a variable the chart sets itself through `extraEnvVars` is only a
 compatibility path for existing deployments, and the `extraEnvVars` value still
 wins. For a name chart 1.5.0 set (such as `AISIX_MANAGED__CP_BASE_URL` or
@@ -645,6 +670,8 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | controlPlane.etcdEndpoint | string | `""` | Control-plane etcd endpoint as bare `host:port`. Leave empty unless the control plane publishes an etcd endpoint distinct from `baseURL` |
 | controlPlane.heartbeatIntervalSeconds | int | `15` | Heartbeat interval in seconds. The control plane marks a gateway connected on its first heartbeat. Clamped to [5, 300] by the gateway |
 | extraEnvVars | list | `[]` | Extra environment variables for the gateway container: system-level environment variables (such as `TZ`) and variables referenced by the resources file. Gateway settings belong in `config`. Overriding a variable the chart sets itself is only a compatibility path for existing deployments: for a name chart 1.5.0 set, the rendered container then lists it twice, which Helm 4 server-side apply rejects. New installs set the value in its own key or under `config` |
+| extraEnvVarsCM | string | `""` | Name of an existing ConfigMap whose keys are imported into the gateway container as environment variables (`envFrom`). Same scope as `extraEnvVars`: gateway settings belong in `config`. Rendered before `extraEnvVarsSecret`, so the Secret wins on a key both define. Same rules as `extraEnvVarsSecret`, including keeping `AISIX_MANAGED__CP_*_PEM` under `extraEnvVars` |
+| extraEnvVarsSecret | string | `""` | Name of an existing Secret whose keys are imported into the gateway container as environment variables (`envFrom`), instead of listing each one under `extraEnvVars`. Same scope as `extraEnvVars`: system-level environment variables and variables referenced by the resources file; gateway settings belong in `config`. Every key must be a valid environment variable name. The variables the chart sets in `env`, and `extraEnvVars`, win over a key of the same name, because Kubernetes applies `env` after `envFrom`; an `AISIX_*` key here still overrides the config file, as `extraEnvVars` does. Keep `AISIX_MANAGED__CP_CERT_PEM`, `_KEY_PEM` and `_CA_PEM` under `extraEnvVars`: the chart only detects them there, so from this Secret they would sit beside the mounted bundle files and the gateway refuses to start. Editing the Secret does not roll the pods; restart the Deployment after changing it |
 | extraVolumeMounts | list | `[]` | Extra volume mounts for the gateway container |
 | extraVolumes | list | `[]` | Extra volumes for the gateway pod |
 | fullnameOverride | string | `""` | Override the fully qualified resource name prefix |

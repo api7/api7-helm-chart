@@ -622,6 +622,27 @@ preStopSleepSeconds: 30
 # or under `config`
 extraEnvVars: []
 
+# -- Name of an existing Secret whose keys are imported into the gateway
+# container as environment variables (`envFrom`), instead of listing each one
+# under `extraEnvVars`. Same scope as `extraEnvVars`: system-level environment
+# variables and variables referenced by the resources file; gateway settings
+# belong in `config`. Every key must be a valid environment variable name. The
+# variables the chart sets in `env`, and `extraEnvVars`, win over a key of the
+# same name, because Kubernetes applies `env` after `envFrom`; an `AISIX_*` key
+# here still overrides the config file, as `extraEnvVars` does. Keep
+# `AISIX_MANAGED__CP_CERT_PEM`, `_KEY_PEM` and `_CA_PEM` under `extraEnvVars`:
+# the chart only detects them there, so from this Secret they would sit beside
+# the mounted bundle files and the gateway refuses to start. Editing the Secret
+# does not roll the pods; restart the Deployment after changing it
+extraEnvVarsSecret: ""
+
+# -- Name of an existing ConfigMap whose keys are imported into the gateway
+# container as environment variables (`envFrom`). Same scope as `extraEnvVars`:
+# gateway settings belong in `config`. Rendered before `extraEnvVarsSecret`, so
+# the Secret wins on a key both define. Same rules as `extraEnvVarsSecret`,
+# including keeping `AISIX_MANAGED__CP_*_PEM` under `extraEnvVars`
+extraEnvVarsCM: ""
+
 # -- Extra volumes for the gateway pod
 extraVolumes: []
 # -- Extra volume mounts for the gateway container
