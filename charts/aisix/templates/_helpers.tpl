@@ -147,6 +147,7 @@ listener points at the directory its Secret is mounted in.
 {{- end }}
 
 {{- define "aisix.proxyListenerTLSDir" -}}/etc/aisix/tls/{{ .name }}{{- end }}
+{{- define "aisix.adminTLSDir" -}}/etc/aisix/admin-tls{{- end }}
 
 {{- define "aisix.proxyListenerTLS" -}}
 {{- if .Values.listeners }}
@@ -160,17 +161,35 @@ listener points at the directory its Secret is mounted in.
 {{- $entry := dict "addr" (printf "0.0.0.0:%d" (int $listener.containerPort)) }}
 {{- if $listener.tls }}
 {{- if $listener.tls.secretName }}
-{{- $dir := include "aisix.proxyListenerTLSDir" $listener }}
-{{- $tls := dict "cert_file" (printf "%s/tls.crt" $dir) "key_file" (printf "%s/tls.key" $dir) }}
-{{- if and (hasKey $listener.tls "postQuantumKeyExchange") (not (kindIs "invalid" $listener.tls.postQuantumKeyExchange)) }}
-{{- $_ := set $tls "post_quantum_key_exchange" $listener.tls.postQuantumKeyExchange }}
-{{- end }}
-{{- $_ := set $entry "tls" $tls }}
+{{- $_ := set $entry "tls" (include "aisix.listenerTLSJson" (dict "dir" (include "aisix.proxyListenerTLSDir" $listener) "tls" $listener.tls) | fromJson) }}
 {{- end }}
 {{- end }}
 {{- $listeners = append $listeners $entry }}
 {{- end }}
 {{- toJson $listeners }}
+{{- end }}
+
+{{/*
+"aisix.listenerTLSJson" is the gateway's `tls` block for a listener whose
+Secret is mounted at .dir, from a `tls` value carrying `postQuantumKeyExchange`
+(null or absent = the gateway default). Shared by `listeners[].tls` and
+`admin.tls`, which the gateway reads into the same struct.
+*/}}
+{{- define "aisix.listenerTLSJson" -}}
+{{- $tls := dict "cert_file" (printf "%s/tls.crt" .dir) "key_file" (printf "%s/tls.key" .dir) }}
+{{- if and (hasKey .tls "postQuantumKeyExchange") (not (kindIs "invalid" .tls.postQuantumKeyExchange)) }}
+{{- $_ := set $tls "post_quantum_key_exchange" .tls.postQuantumKeyExchange }}
+{{- end }}
+{{- toJson $tls }}
+{{- end }}
+
+{{/*
+"aisix.adminTLS" is non-empty when the Admin API is deployed over TLS.
+`admin.tls` may be absent under `helm upgrade --reuse-values` from an older
+chart.
+*/}}
+{{- define "aisix.adminTLS" -}}
+{{- if include "aisix.adminEnabled" . }}{{ if (.Values.admin.tls | default dict).secretName }}true{{ end }}{{ end }}
 {{- end }}
 
 {{/*
@@ -273,6 +292,9 @@ rejected by "aisix.validateValues" before this runs.
 {{- if include "aisix.adminEnabled" . }}
 {{- /* The keys arrive as AISIX_ADMIN__ADMIN_KEYS from a Secret, never in this file. */}}
 {{- $_ := set $cfg "admin" (dict "enabled" true "addr" (printf "0.0.0.0:%d" (int .Values.containerPorts.admin))) }}
+{{- if include "aisix.adminTLS" . }}
+{{- $_ := set $cfg.admin "tls" (include "aisix.listenerTLSJson" (dict "dir" (include "aisix.adminTLSDir" .) "tls" .Values.admin.tls) | fromJson) }}
+{{- end }}
 {{- else }}
 {{- $_ := set $cfg "admin" (dict "enabled" false) }}
 {{- end }}

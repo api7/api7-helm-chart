@@ -188,6 +188,15 @@ admin:
   existingSecret: ""
   # -- Secret key holding the admin keys
   existingSecretKey: "admin-keys"
+  tls:
+    # -- Serve the Admin API over HTTPS with the certificate and key in this
+    # `kubernetes.io/tls` Secret (keys `tls.crt` / `tls.key`), mounted
+    # read-only at `/etc/aisix/admin-tls`. Empty serves plain HTTP
+    secretName: ""
+    # -- (bool) Set false to restrict the admin listener to classical TLS 1.3
+    # key-exchange groups. `null` leaves the gateway default (hybrid
+    # post-quantum on)
+    postQuantumKeyExchange: null
   service:
     # -- Admin Service port
     port: 3001

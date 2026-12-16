@@ -105,6 +105,16 @@ check "admin enabled: file binds the port, keys come from the chart Secret as en
 check "admin with existingSecret reads that Secret and renders none of its own" \
   query 'env["AISIX_ADMIN__ADMIN_KEYS"]["valueFrom"]["secretKeyRef"] == {"name": "my-admin", "key": "keys"} and not any(d["kind"] == "Secret" and d["metadata"]["name"].endswith("-admin") for d in docs)' \
   -f "$chart/ci/standalone-values.yaml" --set admin.enabled=true --set admin.existingSecret=my-admin --set admin.existingSecretKey=keys
+admin_tls=("${admin_on[@]}" --set admin.tls.secretName=admin-cert)
+check "admin.tls.secretName serves the Admin API over TLS from that Secret, mounted read-only where the file points" \
+  query 'cfg["admin"]["tls"] == {"cert_file": "/etc/aisix/admin-tls/tls.crt", "key_file": "/etc/aisix/admin-tls/tls.key"} and {"name": "admin-tls", "secret": {"secretName": "admin-cert"}} in pod["volumes"] and {"name": "admin-tls", "mountPath": "/etc/aisix/admin-tls", "readOnly": True} in pod["containers"][0]["volumeMounts"]' \
+  "${admin_tls[@]}"
+check "admin.tls.postQuantumKeyExchange renders post_quantum_key_exchange in admin.tls" \
+  query 'cfg["admin"]["tls"]["post_quantum_key_exchange"] is False' "${admin_tls[@]}" --set admin.tls.postQuantumKeyExchange=false
+check "admin.tls is ignored while the Admin API is off" \
+  query 'cfg["admin"] == {"enabled": False} and "admin-tls" not in vols' -f "$chart/ci/standalone-values.yaml" --set admin.tls.secretName=admin-cert
+check "a release whose values predate admin.tls renders plain HTTP" \
+  query '"tls" not in cfg["admin"] and "admin-tls" not in vols' "${admin_on[@]}" -f <(printf 'admin:\n  tls: null\n')
 check "admin enabled without keys is refused" \
   refuses "admin.enabled requires admin keys" -f "$chart/ci/standalone-values.yaml" --set admin.enabled=true
 check "admin enabled with a control plane is refused" \

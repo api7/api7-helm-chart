@@ -263,6 +263,21 @@ kubectl port-forward -n aisix svc/aisix-admin 3001:3001
 curl -H "Authorization: Bearer <key>" http://127.0.0.1:3001/admin/v1/models
 ```
 
+To serve the Admin API over HTTPS, name a `kubernetes.io/tls` Secret (keys
+`tls.crt` / `tls.key`) in `admin.tls.secretName` — created the same way as a
+[proxy listener's](#serve-https-and-plain-http-together). The chart mounts it
+read-only at `/etc/aisix/admin-tls` and points the gateway's `admin.tls` at it;
+the listener then answers HTTPS only. `admin.tls.postQuantumKeyExchange: false`
+restricts it to classical TLS 1.3 key-exchange groups, as on a proxy listener.
+
+```yaml
+admin:
+  enabled: true
+  existingSecret: aisix-admin-keys
+  tls:
+    secretName: aisix-admin-tls
+```
+
 A release that already binds the Admin API through `AISIX_ADMIN__*` variables in
 `extraEnvVars` keeps working unchanged, since the environment overrides the
 config file; moving those settings to `admin` also gives the API its Service.
@@ -618,6 +633,8 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | admin.keys | list | `[]` | Admin keys, rendered into a chart-managed Secret and passed to the gateway from it. A key cannot contain a comma |
 | admin.service.annotations | object | `{}` | Extra annotations for the admin Service |
 | admin.service.port | int | `3001` | Admin Service port |
+| admin.tls.postQuantumKeyExchange | bool | `nil` | Set false to restrict the admin listener to classical TLS 1.3 key-exchange groups. `null` leaves the gateway default (hybrid post-quantum on) |
+| admin.tls.secretName | string | `""` | Serve the Admin API over HTTPS with the certificate and key in this `kubernetes.io/tls` Secret (keys `tls.crt` / `tls.key`), mounted read-only at `/etc/aisix/admin-tls`. Empty serves plain HTTP |
 | affinity | object | `{}` | Affinity rules for the gateway pods |
 | annotations | object | `{}` | Extra annotations for the Deployment |
 | autoscaling.behavior | object | `{}` | `spec.behavior` for the HPA. Empty uses the Kubernetes defaults (immediate scale-up, 5-minute scale-down stabilization). A gateway that carries long streaming responses usually wants a gentler scale-down, e.g. `scaleDown: {policies: [{type: Pods, value: 1, periodSeconds: 60}]}` |
