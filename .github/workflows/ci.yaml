@@ -221,7 +221,7 @@ jobs:
                 # Reached over HTTPS through the admin Service: 401 without a
                 # key, 200 with one.
                 kubectl -n "$ns" run curl-admin --rm --attach --restart=Never \
-                    --image=curlimages/curl:8.11.1 --command -- sh -c "
+                    --image=curlimages/curl:8.11.1 --command -- sh -ec "
                       code=\$(curl -sk -o /dev/null -w %{http_code} https://aisix-admin:3001/admin/v1/models)
                       echo without key: \$code
                       test \$code = 401
