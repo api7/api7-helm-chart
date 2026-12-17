@@ -19,4 +19,4 @@
 *.tmproj
 .vscode/
 # helm-unittest suites
-tests/
+/tests/
