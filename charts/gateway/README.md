@@ -56,10 +56,16 @@ rendering that Secret when `secretName` is set, so Helm would delete it. The cha
 upgrade; copy the keys into a Secret with another name instead. A Secret of that name that you
 created yourself, which the release does not manage, keeps working.
 
-If the generated Secret, or a key in it, is deleted, the next `helm upgrade` generates the missing
-keys and restarts the gateway pods, so that every pod uses the keys the Secret holds. The pod
-template carries a checksum of the generated keys for this; an upgrade that keeps the stored keys
-leaves it unchanged and restarts nothing.
+If the generated Secret, or a key in it, is deleted while the gateway uses it, `helm upgrade` fails
+with `ADMIN KEY ERROR` instead of generating a new key: the gateway configuration would not change,
+so the running pods would keep the old key while pods started later took the new one. Restore the
+Secret with the keys your Admin API clients use, or set the keys in `admin.credentials` or through
+`admin.credentials.secretName`, and upgrade again. A key that the gateway took from
+`admin.credentials` before, such as the publicly known default keys of earlier chart versions, is
+generated on upgrade instead; the configuration then changes and the pods restart with the new key.
+With `admin.enabled: false`, missing keys are always generated, since no client can use them.
+Switching from `admin.credentials.secretName` to generated keys counts as a deleted Secret: create
+`<fullname>-admin-credentials` with the keys first, as shown below.
 
 To let the chart manage keys that an existing release already uses (for example after taking them
 out of `admin.credentials`), create the Secret first and let Helm adopt it, then upgrade:
@@ -84,8 +90,7 @@ returns nothing when the chart is rendered without access to the cluster: `helm 
 `helm template`. In those cases a new key is generated on every render. Under Argo CD, every sync
 then writes a new key into the Secret, while the running gateway pods keep the key they started
 with: the Secret no longer holds the key the gateway accepts, and pods that start later accept a
-different key than the ones already running. Without access to the cluster the chart leaves out
-the pod template's checksum of the keys, so such a sync does not restart the pods.
+different key than the ones already running.
 
 With such tools, create the Secret yourself (for example with External Secrets or Sealed Secrets)
 and set `admin.credentials.secretName`. With Argo CD you can instead keep the first generated key
@@ -106,8 +111,9 @@ spec:
 Flux runs `helm install` and `helm upgrade`, so generated keys are kept as with the Helm CLI.
 
 Previews that cannot read the cluster (`helm upgrade --dry-run=client`, `helm diff upgrade` on
-Helm 3, `helmfile diff`) show a newly generated key for the Secret and no checksum of the keys on
-the pod template, but the actual upgrade keeps the stored key and the checksum. To preview against the cluster, use `helm upgrade --dry-run=server --hide-secret`
+Helm 3, `helmfile diff`) show a newly generated key for the Secret, but the actual upgrade keeps the
+stored one. Such previews also cannot show an `ADMIN KEY ERROR` that the real upgrade would raise.
+To preview against the cluster, use `helm upgrade --dry-run=server --hide-secret`
 (Helm 3.15 or later; without `--hide-secret` the output contains the keys); with helmfile, pass
 `--template-args="--dry-run=server"`.
 
@@ -116,8 +122,7 @@ the pod template, but the actual upgrade keeps the stored key and the checksum. 
 Keys set in `admin.credentials` are part of the gateway ConfigMap, so `helm upgrade` restarts the
 gateway with the new keys. Keys from a Secret, including the generated Secret, are read when the
 gateway starts: after changing the Secret, run `kubectl rollout restart` on the gateway workload. To
-rotate a generated key, change it in the Secret; later upgrades keep the new value (the first one
-after the change also restarts the pods, since the checksum of the keys changes).
+rotate a generated key, change it in the Secret; later upgrades keep the new value.
 
 `helm rollback`, including the automatic rollback of `--atomic` (Helm 3) or `--rollback-on-failure`
 (Helm 4), re-applies the Secret stored in the target revision, so rolling back to a revision

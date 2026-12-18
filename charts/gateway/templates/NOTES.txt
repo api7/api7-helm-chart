@@ -42,9 +42,9 @@
 {{- if $new }}
 
   This upgrade generated a new {{ join " and " $new }} key: the Secret did not hold one before.
-  This happens when the release used the publicly known keys that earlier chart versions
-  set as defaults, or when the Secret or a key in it was deleted. The gateway pods restart
-  with the new keys; give them to your Admin API clients, the old keys no longer work.
+  This happens when the release took this key from admin.credentials before, for example
+  the publicly known keys that earlier chart versions set as defaults. The gateway pods
+  restart with the new keys; give them to your Admin API clients, the old keys no longer work.
 {{- end }}
 {{- end }}
 

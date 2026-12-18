@@ -3,12 +3,6 @@
 metadata:
   annotations:
     checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
-    {{- /* restarts the pods when an upgrade generates a key, so that no pod keeps
-         a key the Secret no longer holds; left out without cluster access, where
-         every render generates new keys */}}
-    {{- if and (include "apisix.admin.credentials.generated" .) (include "apisix.lookupAvailable" .) }}
-    checksum/admin-credentials: {{ include "apisix.admin.credentials.generatedData" . | sha256sum }}
-    {{- end }}
     {{- if .Values.apisix.podAnnotations }}
     {{- range $key, $value := $.Values.apisix.podAnnotations }}
     {{ $key }}: {{ $value | quote }}

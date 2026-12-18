@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Installs charts/gateway with generated Admin API keys and checks, against the
-# running gateway, that the generated key is accepted, that an upgrade keeps it
-# without restarting the pods, and that an upgrade after the Secret was deleted
-# restarts the pods with new keys. KUBE_CONTEXT selects a kube context.
+# Checks the generated Admin API keys of charts/gateway against a running
+# gateway: a release on the old inline default keys gets new keys and restarted
+# pods on upgrade, a later upgrade keeps the key and the pods, and an upgrade
+# after the generated Secret was deleted fails without touching the pods.
+# KUBE_CONTEXT selects a kube context.
 set -euo pipefail
 
 ns=${NAMESPACE:-gateway-admin-keys}
 release=gw
 secret=$release-gateway-admin-credentials
 public_key=edd1c9f034335f136f87ad84b625c8f1
+public_viewer_key=4054f7cf07e344346cd3f287985e76a2
 pf_pid=
 
 k() { kubectl ${KUBE_CONTEXT:+--context "$KUBE_CONTEXT"} -n "$ns" "$@"; }
@@ -29,8 +31,8 @@ upgrade() {
     --set etcd.enabled=true \
     --set admin.enabled=true \
     --set apisix.extraEnvVars[0].name=API7_SKIP_FIRST_HEARTBEAT_DEBUG \
-    --set-string apisix.extraEnvVars[0].value=true >/dev/null
-  k rollout status "deployment/$release-gateway" --timeout 5m >/dev/null
+    --set-string apisix.extraEnvVars[0].value=true "$@" >/dev/null || return 1
+  k rollout status "deployment/$release-gateway" --timeout 5m >/dev/null || return 1
   # a pod of the previous rollout may still be terminating and serving through the Service
   for _ in $(seq 120); do
     [ "$(k get pods -l "app.kubernetes.io/name=gateway,app.kubernetes.io/instance=$release" -o name | wc -l)" -eq 1 ] && return 0
@@ -72,30 +74,38 @@ kubectl ${KUBE_CONTEXT:+--context "$KUBE_CONTEXT"} create namespace "$ns" >/dev/
 # armed only now, so that a namespace that already existed is never cleaned up
 trap cleanup EXIT
 
-echo "install: generated key is accepted, the public key is not"
+echo "install with the old default keys inline"
+upgrade --set admin.credentials.admin=$public_key --set admin.credentials.viewer=$public_viewer_key
+pods0=$(gateway_pods)
+port_forward
+expect_status 200 "$public_key"
+
+echo "upgrade to generated keys: new keys, pods restarted, the public key is rejected"
 upgrade
 key1=$(stored_key)
 [ ${#key1} -eq 32 ]
+pods1=$(gateway_pods)
+[ "$pods1" != "$pods0" ]
 port_forward
 expect_status 200 "$key1"
 expect_status 401 "$public_key"
 
 echo "upgrade: key and pods are kept"
-pods1=$(gateway_pods)
 upgrade
 [ "$(stored_key)" = "$key1" ]
 [ "$(gateway_pods)" = "$pods1" ]
 port_forward
 expect_status 200 "$key1"
 
-echo "upgrade after deleting the Secret: new key, pods restarted"
+echo "upgrade after deleting the Secret fails and leaves the pods alone"
 k delete secret "$secret" >/dev/null
-upgrade
-key2=$(stored_key)
-[ ${#key2} -eq 32 ] && [ "$key2" != "$key1" ]
-[ "$(gateway_pods)" != "$pods1" ]
+if out=$(upgrade 2>&1); then
+  echo "the upgrade succeeded without the generated Secret" >&2
+  exit 1
+fi
+grep -q "ADMIN KEY ERROR" <<<"$out"
+[ "$(gateway_pods)" = "$pods1" ]
 port_forward
-expect_status 200 "$key2"
-expect_status 401 "$key1"
+expect_status 200 "$key1"
 
 echo "ok"

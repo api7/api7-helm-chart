@@ -157,31 +157,32 @@ true
 
 {{/*
 Data of the generated Secret, as YAML. A key already stored in the Secret is
-kept, so helm upgrade never changes it; a missing key is generated, on install
-and on upgrade alike. A release installed with a chart version that defaulted
-to the publicly known keys has no such Secret, so its upgrade generates new
-keys and Admin API clients need them (NOTES.txt says where to read them).
+kept, so helm upgrade never changes it; a missing key is generated on install.
+On an upgrade that can read the cluster, a missing key whose environment
+variable the live ConfigMap already references fails the release, as in
+apache/apisix-helm-chart#1036: the ConfigMap would not change, so the running
+pods would keep the old key while pods started later take the new one. A
+missing key that the live ConfigMap does not reference yet is generated: the
+release used inline keys before, such as the publicly known keys that earlier
+chart versions set as defaults, and the ConfigMap change restarts the pods.
+With admin.enabled false no client can use the keys, so missing ones are
+generated in any case.
 lookup returns nothing when the chart is rendered without access to the
 cluster (helm template, client-side --dry-run, Argo CD), so a new key is
 generated on every such render; those setups need admin.credentials.secretName.
-The result is cached in .Values for the rest of the render, so the Secret and
-the pod template's checksum of it see the same newly generated keys.
 */}}
 {{- define "apisix.admin.credentials.generatedData" -}}
-{{- if not (hasKey .Values "__adminCredentialsData") -}}
-{{- $_ := set .Values "__adminCredentialsData" (include "apisix.admin.credentials.renderGeneratedData" .) -}}
-{{- end -}}
-{{- get .Values "__adminCredentialsData" -}}
-{{- end -}}
-
-{{- define "apisix.admin.credentials.renderGeneratedData" -}}
 {{- $name := include "apisix.admin.credentials.generatedSecretName" . -}}
 {{- $existing := (lookup "v1" "Secret" .Release.Namespace $name).data | default dict -}}
+{{- $liveConfig := get ((lookup "v1" "ConfigMap" .Release.Namespace (include "apisix.fullname" .)).data | default dict) "config.yaml" | default "" -}}
+{{- $placeholders := dict "admin" "${{APISIX_ADMIN_KEY}}" "viewer" "${{APISIX_VIEWER_KEY}}" -}}
 {{- $data := dict -}}
 {{- range $role := list "admin" "viewer" -}}
 {{- if eq (include "apisix.admin.credentials.source" (dict "role" $role "context" $)) "generated" -}}
 {{- if get $existing $role -}}
 {{- $_ := set $data $role (index $existing $role) -}}
+{{- else if and $.Release.IsUpgrade $.Values.admin.enabled (include "apisix.lookupAvailable" $) (contains (get $placeholders $role) $liveConfig) -}}
+{{- fail (printf "\nADMIN KEY ERROR: the Secret %s/%s does not contain the %s key that this chart generated, and the gateway pods still use it. A new key would only reach pods started later, so the running and the new pods would accept different keys.\nRestore the Secret with the key your Admin API clients use, or set the key and upgrade again, with one of:\n  --set admin.credentials.%s=<key>\n  --set admin.credentials.secretName=<a Secret with the keys \"admin\" and \"viewer\">\nSee \"Admin API keys\" in the chart README." $.Release.Namespace $name $role $role) -}}
 {{- else -}}
 {{- $_ := set $data $role (randAlphaNum 32 | b64enc) -}}
 {{- end -}}
