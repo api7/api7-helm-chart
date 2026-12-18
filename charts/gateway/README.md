@@ -56,7 +56,7 @@ rendering that Secret when `secretName` is set, so Helm would delete it. The cha
 upgrade; copy the keys into a Secret with another name instead. A Secret of that name that you
 created yourself, which the release does not manage, keeps working.
 
-If the generated Secret, or a key in it, is deleted while the gateway uses it, `helm upgrade` fails
+If the generated Secret, or a key in it, is deleted while the release's configuration references it, `helm upgrade` fails
 with `ADMIN KEY ERROR` instead of generating a new key: the gateway configuration would not change,
 so the running pods would keep the old key while pods started later took the new one. Restore the
 Secret with the keys your Admin API clients use, or set the keys in `admin.credentials` or through

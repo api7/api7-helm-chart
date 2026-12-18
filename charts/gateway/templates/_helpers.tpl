@@ -182,7 +182,7 @@ generated on every such render; those setups need admin.credentials.secretName.
 {{- if get $existing $role -}}
 {{- $_ := set $data $role (index $existing $role) -}}
 {{- else if and $.Release.IsUpgrade $.Values.admin.enabled (include "apisix.lookupAvailable" $) (contains (get $placeholders $role) $liveConfig) -}}
-{{- fail (printf "\nADMIN KEY ERROR: the Secret %s/%s does not contain the %s key that this chart generated, and the gateway pods still use it. A new key would only reach pods started later, so the running and the new pods would accept different keys.\nRestore the Secret with the key your Admin API clients use, or set the key and upgrade again, with one of:\n  --set admin.credentials.%s=<key>\n  --set admin.credentials.secretName=<a Secret with the keys \"admin\" and \"viewer\">\nSee \"Admin API keys\" in the chart README." $.Release.Namespace $name $role $role) -}}
+{{- fail (printf "\nADMIN KEY ERROR: the Secret %s/%s does not contain the %s key that this chart generates, but the current configuration of this release already references that key. A new key would not change that configuration, so it would only reach pods started later, and running pods could keep accepting a different key.\nRestore the Secret with the key your Admin API clients use, or set the key and upgrade again, with one of:\n  --set admin.credentials.%s=<key>\n  --set admin.credentials.secretName=<a Secret with the keys \"admin\" and \"viewer\">\nSee \"Admin API keys\" in the chart README." $.Release.Namespace $name $role $role) -}}
 {{- else -}}
 {{- $_ := set $data $role (randAlphaNum 32 | b64enc) -}}
 {{- end -}}
