@@ -24,8 +24,6 @@ cleanup() {
   h uninstall "$release" --wait >/dev/null 2>&1 || true
   kubectl ${KUBE_CONTEXT:+--context "$KUBE_CONTEXT"} delete namespace "$ns" --wait=false >/dev/null 2>&1 || true
 }
-trap cleanup EXIT
-
 upgrade() {
   h upgrade --install "$release" charts/gateway --wait --timeout 5m \
     --set etcd.enabled=true \
@@ -71,6 +69,8 @@ expect_status() {
 }
 
 kubectl ${KUBE_CONTEXT:+--context "$KUBE_CONTEXT"} create namespace "$ns" >/dev/null
+# armed only now, so that a namespace that already existed is never cleaned up
+trap cleanup EXIT
 
 echo "install: generated key is accepted, the public key is not"
 upgrade
