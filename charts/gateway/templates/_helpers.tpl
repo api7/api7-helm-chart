@@ -210,18 +210,21 @@ true
 {{- end -}}
 
 {{/*
-Fails when admin.credentials.secretName names a Secret that this release
-manages, such as the Secret it generated (also under an earlier fullname): the
-chart does not render that Secret when secretName is set, so Helm would delete
-it while the pods still reference it. A Secret created by hand carries no
-release annotations and keeps working; without cluster access nothing is
+Fails when admin.credentials.secretName names a Secret that this chart
+generated for this release, also under an earlier fullname: the chart does not
+render it when secretName is set, so Helm would delete it while the pods still
+reference it. The generated Secret is recognised by its component label
+together with this release's annotations, so a Secret created by hand or
+rendered by a parent chart keeps working; without cluster access nothing is
 checked.
 */}}
 {{- define "apisix.admin.credentials.validate" -}}
 {{- with .Values.admin.credentials.secretName -}}
-{{- $annotations := dig "metadata" "annotations" dict (lookup "v1" "Secret" $.Release.Namespace (toString .)) -}}
-{{- if and (eq (get $annotations "meta.helm.sh/release-name") $.Release.Name) (eq (get $annotations "meta.helm.sh/release-namespace") $.Release.Namespace) -}}
-{{- fail (printf "\nADMIN KEY ERROR: admin.credentials.secretName names the Secret %s/%s, which this release manages. Helm would delete it, because the chart does not render it when secretName is set, and the gateway pods could no longer start. To keep the generated keys, leave admin.credentials.secretName empty; to manage the keys yourself, copy them into a Secret that this release does not manage and set secretName to that." $.Release.Namespace (toString .)) -}}
+{{- $live := lookup "v1" "Secret" $.Release.Namespace (toString .) -}}
+{{- $annotations := dig "metadata" "annotations" dict $live -}}
+{{- $component := get (dig "metadata" "labels" dict $live) "app.kubernetes.io/component" -}}
+{{- if and (eq $component "admin-credentials") (eq (get $annotations "meta.helm.sh/release-name") $.Release.Name) (eq (get $annotations "meta.helm.sh/release-namespace") $.Release.Namespace) -}}
+{{- fail (printf "\nADMIN KEY ERROR: admin.credentials.secretName names the Secret %s/%s, which this chart generated for this release. Helm would delete it, because the chart does not render it when secretName is set, and the gateway pods could no longer start. To keep the generated keys, leave admin.credentials.secretName empty; to manage the keys yourself, copy them into a Secret that this chart does not generate and set secretName to that." $.Release.Namespace (toString .)) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

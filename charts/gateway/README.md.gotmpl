@@ -51,11 +51,12 @@ them in a Secret with the fields `admin` and `viewer` and set `admin.credentials
 set in only one of `admin.credentials.admin` / `viewer` is used as given, and the other one is
 generated. `helm uninstall` deletes the generated Secret, so a new install gets new keys.
 
-Don't set `admin.credentials.secretName` to a Secret that the release manages, such as the
-generated Secret (also under an earlier release fullname): the chart stops rendering that Secret
-when `secretName` is set, so Helm would delete it. The chart refuses that upgrade when it can read
-the cluster; copy the keys into a Secret that the release does not manage instead. A Secret you
-created yourself keeps working, whatever its name.
+Don't set `admin.credentials.secretName` to the Secret that the chart generated for the release
+(also under an earlier release fullname): the chart stops rendering that Secret when `secretName`
+is set, so Helm would delete it. The chart refuses that upgrade when it can read the cluster; copy
+the keys into another Secret instead. The chart recognises its generated Secret by the label
+`app.kubernetes.io/component: admin-credentials` together with the release's Helm annotations, so
+a Secret you created yourself, or one that a parent chart renders, keeps working.
 
 If the generated Secret, or a key in it, is deleted while the release's configuration references it, `helm upgrade` fails
 with `ADMIN KEY ERROR` instead of generating a new key: the gateway configuration would not change,
