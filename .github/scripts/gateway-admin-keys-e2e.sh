@@ -47,14 +47,17 @@ gateway_pods() {
     -o jsonpath='{.items[*].metadata.uid}'
 }
 
-stored_key() { k get secret "$secret" -o jsonpath='{.data.admin}' | base64 -d; }
+stored_key() { k get secret "$secret" -o jsonpath="{.data.${1:-admin}}" | base64 -d; }
 
 port_forward() {
-  [ -n "$pf_pid" ] && kill "$pf_pid" 2>/dev/null || true
+  if [ -n "$pf_pid" ]; then
+    kill "$pf_pid" 2>/dev/null || true
+    wait "$pf_pid" 2>/dev/null || true
+  fi
   k port-forward "svc/$release-gateway-admin" 19180:9180 >/dev/null 2>&1 &
   pf_pid=$!
   for _ in $(seq 30); do
-    curl -s -o /dev/null http://127.0.0.1:19180 && return 0
+    curl -s -o /dev/null --max-time 5 http://127.0.0.1:19180 && return 0
     sleep 1
   done
   echo "port-forward to the Admin API did not come up" >&2
@@ -63,7 +66,7 @@ port_forward() {
 
 expect_status() {
   local want=$1 key=$2 got
-  got=$(curl -s -o /dev/null -w '%{http_code}' -H "X-API-KEY: $key" http://127.0.0.1:19180/apisix/admin/routes)
+  got=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' -H "X-API-KEY: $key" http://127.0.0.1:19180/apisix/admin/routes)
   if [ "$got" != "$want" ]; then
     echo "Admin API returned $got, expected $want" >&2
     return 1
@@ -84,18 +87,24 @@ echo "upgrade to generated keys: new keys, pods restarted, the public key is rej
 upgrade
 key1=$(stored_key)
 [ ${#key1} -eq 32 ]
+viewer1=$(stored_key viewer)
+[ ${#viewer1} -eq 32 ]
 pods1=$(gateway_pods)
 [ "$pods1" != "$pods0" ]
 port_forward
 expect_status 200 "$key1"
+expect_status 200 "$viewer1"
 expect_status 401 "$public_key"
+expect_status 401 "$public_viewer_key"
 
 echo "upgrade: key and pods are kept"
 upgrade
 [ "$(stored_key)" = "$key1" ]
+[ "$(stored_key viewer)" = "$viewer1" ]
 [ "$(gateway_pods)" = "$pods1" ]
 port_forward
 expect_status 200 "$key1"
+expect_status 200 "$viewer1"
 
 echo "upgrade after deleting the Secret fails and leaves the pods alone"
 k delete secret "$secret" >/dev/null

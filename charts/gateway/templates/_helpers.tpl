@@ -162,9 +162,10 @@ On an upgrade that can read the cluster, a missing key whose environment
 variable the live ConfigMap already references fails the release, as in
 apache/apisix-helm-chart#1036: the ConfigMap would not change, so the running
 pods would keep the old key while pods started later take the new one. A
-missing key that the live ConfigMap does not reference yet is generated: the
-release used inline keys before, such as the publicly known keys that earlier
-chart versions set as defaults, and the ConfigMap change restarts the pods.
+missing key that the live ConfigMap does not reference yet is generated, and
+the ConfigMap change restarts the pods. That is the case, for example, when the
+release took the key from admin.credentials before (such as the publicly known
+keys that earlier chart versions set as defaults) or rendered no admin key.
 With admin.enabled false no client can use the keys, so missing ones are
 generated in any case.
 lookup returns nothing when the chart is rendered without access to the
@@ -209,17 +210,18 @@ true
 {{- end -}}
 
 {{/*
-Fails when admin.credentials.secretName names the Secret that this release
-generated: the chart then stops rendering that Secret, so Helm would delete it
-while the pods still reference it. A Secret of that name that this release
-does not manage, created by hand, keeps working.
+Fails when admin.credentials.secretName names a Secret that this release
+manages, such as the Secret it generated (also under an earlier fullname): the
+chart does not render that Secret when secretName is set, so Helm would delete
+it while the pods still reference it. A Secret created by hand carries no
+release annotations and keeps working; without cluster access nothing is
+checked.
 */}}
 {{- define "apisix.admin.credentials.validate" -}}
-{{- $name := include "apisix.admin.credentials.generatedSecretName" . -}}
-{{- if eq (toString .Values.admin.credentials.secretName) $name -}}
-{{- $annotations := (lookup "v1" "Secret" .Release.Namespace $name).metadata.annotations | default dict -}}
-{{- if and (eq (get $annotations "meta.helm.sh/release-name") .Release.Name) (eq (get $annotations "meta.helm.sh/release-namespace") .Release.Namespace) -}}
-{{- fail (printf "\nADMIN KEY ERROR: admin.credentials.secretName names the Secret %s/%s, which this release generated. Helm would delete it, because the chart does not render it when secretName is set, and the gateway pods could no longer start. To keep the generated keys, leave admin.credentials.secretName empty; to manage the keys yourself, copy them into a Secret with another name and set secretName to that." .Release.Namespace $name) -}}
+{{- with .Values.admin.credentials.secretName -}}
+{{- $annotations := dig "metadata" "annotations" dict (lookup "v1" "Secret" $.Release.Namespace (toString .)) -}}
+{{- if and (eq (get $annotations "meta.helm.sh/release-name") $.Release.Name) (eq (get $annotations "meta.helm.sh/release-namespace") $.Release.Namespace) -}}
+{{- fail (printf "\nADMIN KEY ERROR: admin.credentials.secretName names the Secret %s/%s, which this release manages. Helm would delete it, because the chart does not render it when secretName is set, and the gateway pods could no longer start. To keep the generated keys, leave admin.credentials.secretName empty; to manage the keys yourself, copy them into a Secret that this release does not manage and set secretName to that." $.Release.Namespace (toString .)) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
