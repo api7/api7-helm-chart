@@ -5720,6 +5720,25 @@ entries:
   gateway:
   - apiVersion: v2
     appVersion: 3.10.12
+    created: "2026-12-18T12:30:30.027383426Z"
+    dependencies:
+    - condition: etcd.enabled
+      name: etcd
+      repository: https://charts.bitnami.com/bitnami
+      version: 8.7.7
+    description: A Helm chart for API7 Gateway
+    digest: 86bd0725c68c5f34f9996417e0f4ef84fdd8076b3899459d8c17450f624ac460
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: gateway
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/gateway-3.10.23/gateway-3.10.23.tgz
+    version: 3.10.23
+  - apiVersion: v2
+    appVersion: 3.10.12
     created: "2026-12-17T13:18:14.17726038Z"
     dependencies:
     - condition: etcd.enabled
@@ -8090,4 +8109,4 @@ entries:
     urls:
     - https://github.com/api7/api7-helm-chart/releases/download/ngxdig-0.1.0/ngxdig-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-17T13:18:14.177621056Z"
+generated: "2026-12-18T12:30:30.02810403Z"
