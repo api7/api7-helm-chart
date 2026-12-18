@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Installs charts/gateway with generated Admin API keys and checks, against the
+# running gateway, that the generated key is accepted, that an upgrade keeps it
+# without restarting the pods, and that an upgrade after the Secret was deleted
+# restarts the pods with new keys. KUBE_CONTEXT selects a kube context.
+set -euo pipefail
+
+ns=${NAMESPACE:-gateway-admin-keys}
+release=gw
+secret=$release-gateway-admin-credentials
+public_key=edd1c9f034335f136f87ad84b625c8f1
+pf_pid=
+
+k() { kubectl ${KUBE_CONTEXT:+--context "$KUBE_CONTEXT"} -n "$ns" "$@"; }
+h() { helm ${KUBE_CONTEXT:+--kube-context "$KUBE_CONTEXT"} -n "$ns" "$@"; }
+
+cleanup() {
+  status=$?
+  [ -n "$pf_pid" ] && kill "$pf_pid" 2>/dev/null || true
+  if [ "$status" -ne 0 ]; then
+    k get pods -o wide || true
+    k logs -l app.kubernetes.io/name=gateway --tail=100 || true
+  fi
+  h uninstall "$release" --wait >/dev/null 2>&1 || true
+  kubectl ${KUBE_CONTEXT:+--context "$KUBE_CONTEXT"} delete namespace "$ns" --wait=false >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+upgrade() {
+  h upgrade --install "$release" charts/gateway --wait --timeout 5m \
+    --set etcd.enabled=true \
+    --set admin.enabled=true \
+    --set apisix.extraEnvVars[0].name=API7_SKIP_FIRST_HEARTBEAT_DEBUG \
+    --set-string apisix.extraEnvVars[0].value=true >/dev/null
+  k rollout status "deployment/$release-gateway" --timeout 5m >/dev/null
+  # a pod of the previous rollout may still be terminating and serving through the Service
+  for _ in $(seq 120); do
+    [ "$(k get pods -l "app.kubernetes.io/name=gateway,app.kubernetes.io/instance=$release" -o name | wc -l)" -eq 1 ] && return 0
+    sleep 1
+  done
+  echo "the previous gateway pod did not terminate" >&2
+  return 1
+}
+
+gateway_pods() {
+  k get pods -l "app.kubernetes.io/name=gateway,app.kubernetes.io/instance=$release" \
+    -o jsonpath='{.items[*].metadata.uid}'
+}
+
+stored_key() { k get secret "$secret" -o jsonpath='{.data.admin}' | base64 -d; }
+
+port_forward() {
+  [ -n "$pf_pid" ] && kill "$pf_pid" 2>/dev/null || true
+  k port-forward "svc/$release-gateway-admin" 19180:9180 >/dev/null 2>&1 &
+  pf_pid=$!
+  for _ in $(seq 30); do
+    curl -s -o /dev/null http://127.0.0.1:19180 && return 0
+    sleep 1
+  done
+  echo "port-forward to the Admin API did not come up" >&2
+  return 1
+}
+
+expect_status() {
+  local want=$1 key=$2 got
+  got=$(curl -s -o /dev/null -w '%{http_code}' -H "X-API-KEY: $key" http://127.0.0.1:19180/apisix/admin/routes)
+  if [ "$got" != "$want" ]; then
+    echo "Admin API returned $got, expected $want" >&2
+    return 1
+  fi
+}
+
+kubectl ${KUBE_CONTEXT:+--context "$KUBE_CONTEXT"} create namespace "$ns" >/dev/null
+
+echo "install: generated key is accepted, the public key is not"
+upgrade
+key1=$(stored_key)
+[ ${#key1} -eq 32 ]
+port_forward
+expect_status 200 "$key1"
+expect_status 401 "$public_key"
+
+echo "upgrade: key and pods are kept"
+pods1=$(gateway_pods)
+upgrade
+[ "$(stored_key)" = "$key1" ]
+[ "$(gateway_pods)" = "$pods1" ]
+port_forward
+expect_status 200 "$key1"
+
+echo "upgrade after deleting the Secret: new key, pods restarted"
+k delete secret "$secret" >/dev/null
+upgrade
+key2=$(stored_key)
+[ ${#key2} -eq 32 ] && [ "$key2" != "$key1" ]
+[ "$(gateway_pods)" != "$pods1" ]
+port_forward
+expect_status 200 "$key2"
+expect_status 401 "$key1"
+
+echo "ok"

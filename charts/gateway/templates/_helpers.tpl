@@ -164,8 +164,17 @@ keys and Admin API clients need them (NOTES.txt says where to read them).
 lookup returns nothing when the chart is rendered without access to the
 cluster (helm template, client-side --dry-run, Argo CD), so a new key is
 generated on every such render; those setups need admin.credentials.secretName.
+The result is cached in .Values for the rest of the render, so the Secret and
+the pod template's checksum of it see the same newly generated keys.
 */}}
 {{- define "apisix.admin.credentials.generatedData" -}}
+{{- if not (hasKey .Values "__adminCredentialsData") -}}
+{{- $_ := set .Values "__adminCredentialsData" (include "apisix.admin.credentials.renderGeneratedData" .) -}}
+{{- end -}}
+{{- get .Values "__adminCredentialsData" -}}
+{{- end -}}
+
+{{- define "apisix.admin.credentials.renderGeneratedData" -}}
 {{- $name := include "apisix.admin.credentials.generatedSecretName" . -}}
 {{- $existing := (lookup "v1" "Secret" .Release.Namespace $name).data | default dict -}}
 {{- $data := dict -}}
@@ -179,6 +188,39 @@ generated on every such render; those setups need admin.credentials.secretName.
 {{- end -}}
 {{- end -}}
 {{- toYaml $data -}}
+{{- end -}}
+
+{{/*
+Returns "true" when lookup reads the cluster. A real upgrade normally finds the
+ConfigMap kube-root-ca.crt (published into every namespace since Kubernetes
+1.20, unless that controller is turned off), this release's own ConfigMap, or
+Helm's record of the previous revision (Secret or ConfigMap storage driver).
+None of them is found when Helm renders without the cluster: helm template
+(also with --is-upgrade), helm upgrade --dry-run=client, and helm diff on
+Helm 3.
+*/}}
+{{- define "apisix.lookupAvailable" -}}
+{{- $ns := .Release.Namespace -}}
+{{- $previous := printf "sh.helm.release.v1.%s.v%d" .Release.Name (sub (int .Release.Revision) 1) -}}
+{{- if or (lookup "v1" "ConfigMap" $ns "kube-root-ca.crt") (lookup "v1" "ConfigMap" $ns (include "apisix.fullname" .)) (lookup "v1" "Secret" $ns $previous) (lookup "v1" "ConfigMap" $ns $previous) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Fails when admin.credentials.secretName names the Secret that this release
+generated: the chart then stops rendering that Secret, so Helm would delete it
+while the pods still reference it. A Secret of that name that this release
+does not manage, created by hand, keeps working.
+*/}}
+{{- define "apisix.admin.credentials.validate" -}}
+{{- $name := include "apisix.admin.credentials.generatedSecretName" . -}}
+{{- if eq (toString .Values.admin.credentials.secretName) $name -}}
+{{- $annotations := (lookup "v1" "Secret" .Release.Namespace $name).metadata.annotations | default dict -}}
+{{- if and (eq (get $annotations "meta.helm.sh/release-name") .Release.Name) (eq (get $annotations "meta.helm.sh/release-namespace") .Release.Namespace) -}}
+{{- fail (printf "\nADMIN KEY ERROR: admin.credentials.secretName names the Secret %s/%s, which this release generated. Helm would delete it, because the chart does not render it when secretName is set, and the gateway pods could no longer start. To keep the generated keys, leave admin.credentials.secretName empty; to manage the keys yourself, copy them into a Secret with another name and set secretName to that." .Release.Namespace $name) -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 
 {{/*

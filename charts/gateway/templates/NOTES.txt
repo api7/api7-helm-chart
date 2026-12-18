@@ -31,7 +31,7 @@
   the Secret {{ $name }}. Print the {{ $role }} key with:
 
     kubectl get secret --namespace {{ .Release.Namespace }} {{ $name }} -o jsonpath="{.data.{{ $role }}}" | base64 -d
-{{- if .Release.IsUpgrade }}
+{{- if and .Release.IsUpgrade .Values.admin.enabled (include "apisix.lookupAvailable" .) }}
 {{- $existing := (lookup "v1" "Secret" .Release.Namespace $name).data | default dict }}
 {{- $new := list }}
 {{- range $r := list "admin" "viewer" }}
@@ -43,7 +43,8 @@
 
   This upgrade generated a new {{ join " and " $new }} key: the Secret did not hold one before.
   This happens when the release used the publicly known keys that earlier chart versions
-  set as defaults. Give the new keys to your Admin API clients; the old keys no longer work.
+  set as defaults, or when the Secret or a key in it was deleted. The gateway pods restart
+  with the new keys; give them to your Admin API clients, the old keys no longer work.
 {{- end }}
 {{- end }}
 
