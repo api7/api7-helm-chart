@@ -73,6 +73,8 @@ Operational rule: **on any `release/*` branch, only bump the charts you actually
 - A chart with a `README.md.gotmpl` gets its README generated from it: put usage text in the gotmpl, then regenerate.
 - `ct lint` reads every `charts/<chart>/ci/*-values.yaml` of the charts in the `Lint` step. `ct install` runs only for `api7`, `gateway`, `ingress-controller` and `ngxdig`, and deploys each of their `ci/*-values.yaml` for real into a fresh namespace on kind with nothing pre-created; `aisix` is installed only by its own `helm install` steps, and `aisix-cp` / `developer-portal-fe` are lint-only. A values file that references a user-provided Secret therefore cannot live in the `ci/` directory of a ct-installed chart — ct would still install it in its own namespace, even if a separate step pre-creates the Secret elsewhere. Put such a file outside `ci/` and install it from a dedicated step that creates the Secret first and runs plain `helm install` (the aisix listeners test works this way only because `aisix` is not ct-installed), or verify the rendering locally with `helm template`.
 
+- `charts/gateway`'s generated Admin API keys are checked against a running gateway by `.github/scripts/gateway-admin-keys-e2e.sh` (upgrade from inline keys, key-keeping upgrade, refused upgrade after the Secret is deleted); run it locally with `KUBE_CONTEXT=<kind context>` after changing the credential templates.
+
 ## Gateway chart: which config to expose
 
 The gateway chart's `values.yaml`/configmap mirror the gateway's `conf/config-default.yaml`, **except** for config the control plane owns and delivers to the DP at runtime via the heartbeat config payload / etcd. Never expose these in the chart (a chart-set value would be overridden or would fight the CP):

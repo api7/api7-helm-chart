@@ -346,25 +346,23 @@ data:
           ip: {{ .Values.admin.ip }}
           port: {{ .Values.admin.port }}
         {{- end }}
-        # Default token when use API to call for Admin API.
-        # *NOTE*: Highly recommended to modify this value to protect APISIX's Admin API.
-        # Disabling this configuration item means that the Admin API does not
-        # require any authentication.
+        # Admin API keys. Keys that are not set in admin.credentials come from
+        # a Secret through the APISIX_ADMIN_KEY / APISIX_VIEWER_KEY environment variables.
         admin_key:
           # admin: can everything for configuration data
           - name: "admin"
-            {{- if .Values.admin.credentials.secretName }}
-            key: "${{"{{"}}APISIX_ADMIN_KEY{{"}}"}}"
-            {{- else }}
+            {{- if eq (include "apisix.admin.credentials.source" (dict "role" "admin" "context" $)) "inline" }}
             key: {{ .Values.admin.credentials.admin }}
+            {{- else }}
+            key: "${{"{{"}}APISIX_ADMIN_KEY{{"}}"}}"
             {{- end }}
             role: admin
           # viewer: only can view configuration data
           - name: "viewer"
-            {{- if .Values.admin.credentials.secretName }}
-            key: "${{"{{"}}APISIX_VIEWER_KEY{{"}}"}}"
-            {{- else }}
+            {{- if eq (include "apisix.admin.credentials.source" (dict "role" "viewer" "context" $)) "inline" }}
             key: {{ .Values.admin.credentials.viewer }}
+            {{- else }}
+            key: "${{"{{"}}APISIX_VIEWER_KEY{{"}}"}}"
             {{- end }}
             role: viewer
       etcd:

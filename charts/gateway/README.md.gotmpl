@@ -30,6 +30,108 @@ helm delete [RELEASE_NAME] --namespace api7
 
 The command removes all the Kubernetes components associated with the chart and deletes the release.
 
+## Admin API keys
+
+The chart does not ship a default Admin API key. When the gateway renders Admin API keys (the
+`traditional` role, that is without a `deployment.fallback_cp` in read mode, and without
+`apisix.enableCustomizedConfig`) and you don't set the keys yourself, the chart generates random
+keys for the `admin` and `viewer` roles and stores them in the Secret
+`<fullname>-admin-credentials` (`gateway-admin-credentials` for the release name `gateway`).
+`helm upgrade` keeps them. The keys are generated whether or not `admin.enabled` turns the Admin
+API on, so turning it on later keeps the same keys.
+
+To print the admin key:
+
+```sh
+kubectl get secret --namespace <namespace> <fullname>-admin-credentials -o jsonpath='{.data.admin}' | base64 -d
+```
+
+To use your own keys, either set `admin.credentials.admin` and `admin.credentials.viewer`, or store
+them in a Secret with the fields `admin` and `viewer` and set `admin.credentials.secretName`. A key
+set in only one of `admin.credentials.admin` / `viewer` is used as given, and the other one is
+generated. `helm uninstall` deletes the generated Secret, so a new install gets new keys.
+
+Don't set `admin.credentials.secretName` to the Secret that the chart generated for the release
+(also under an earlier release fullname): the chart stops rendering that Secret when `secretName`
+is set, so Helm would delete it. The chart refuses that upgrade when it can read the cluster; copy
+the keys into another Secret instead. The chart recognises its generated Secret by the label
+`app.kubernetes.io/component: admin-credentials` together with the release's Helm annotations, so
+a Secret you created yourself, or one that a parent chart renders, keeps working.
+
+If the generated Secret, or a key in it, is deleted while the release's configuration references it, `helm upgrade` fails
+with `ADMIN KEY ERROR` instead of generating a new key: the gateway configuration would not change,
+so the running pods would keep the old key while pods started later took the new one. Restore the
+Secret with the keys your Admin API clients use, or set the keys in `admin.credentials` or through
+`admin.credentials.secretName`, and upgrade again. A key that the gateway took from
+`admin.credentials` before, such as the publicly known default keys of earlier chart versions, is
+generated on upgrade instead; the configuration then changes and the pods restart with the new key.
+With `admin.enabled: false`, missing keys are always generated, since no client can use them.
+Switching from `admin.credentials.secretName` to generated keys counts as a deleted Secret: create
+`<fullname>-admin-credentials` with the keys first, as shown below.
+
+To let the chart manage keys that an existing release already uses (for example after taking them
+out of `admin.credentials`), create the Secret first and let Helm adopt it, then upgrade:
+
+```sh
+kubectl -n <namespace> create secret generic <fullname>-admin-credentials \
+  --from-literal=admin=<admin key> --from-literal=viewer=<viewer key>
+kubectl -n <namespace> label secret <fullname>-admin-credentials app.kubernetes.io/managed-by=Helm
+kubectl -n <namespace> annotate secret <fullname>-admin-credentials \
+  meta.helm.sh/release-name=<release> meta.helm.sh/release-namespace=<namespace>
+```
+
+Keys from a Secret reach the gateway as environment variables. Don't use a key made only of
+digits, or `true` / `false`: the gateway converts such values to a number or a boolean, and the key
+stops matching ([apache/apisix#14178](https://github.com/apache/apisix/issues/14178)).
+
+### GitOps and offline rendering
+
+The chart keeps a generated key by reading the Secret with Helm's `lookup` function. `lookup`
+returns nothing when the chart is rendered without access to the cluster: `helm template`,
+`helm install --dry-run` (client side), and Argo CD, which renders every application with
+`helm template`. In those cases a new key is generated on every render. Under Argo CD, every sync
+then writes a new key into the Secret, while the running gateway pods keep the key they started
+with: the Secret no longer holds the key the gateway accepts, and pods that start later accept a
+different key than the ones already running.
+
+With such tools, create the Secret yourself (for example with External Secrets or Sealed Secrets)
+and set `admin.credentials.secretName`. With Argo CD you can instead keep the first generated key
+by adding this to the Application:
+
+```yaml
+spec:
+  ignoreDifferences:
+    - kind: Secret
+      name: <fullname>-admin-credentials
+      jsonPointers:
+        - /data
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+```
+
+Flux runs `helm install` and `helm upgrade`, so generated keys are kept as with the Helm CLI.
+
+Previews that cannot read the cluster (`helm upgrade --dry-run=client`, `helm diff upgrade` on
+Helm 3, `helmfile diff`) show a newly generated key for the Secret, but the actual upgrade keeps the
+stored one. Such previews also cannot show an `ADMIN KEY ERROR` that the real upgrade would raise.
+To preview against the cluster, use `helm upgrade --dry-run=server --hide-secret`
+(Helm 3.15 or later; without `--hide-secret` the output contains the keys); with helmfile, pass
+`--template-args="--dry-run=server"`.
+
+### Rotating keys
+
+Keys set in `admin.credentials` are part of the gateway ConfigMap, so `helm upgrade` restarts the
+gateway with the new keys. Keys from a Secret, including the generated Secret, are read when the
+gateway starts: after changing the Secret, run `kubectl rollout restart` on the gateway workload. To
+rotate a generated key, change it in the Secret; later upgrades keep the new value.
+
+`helm rollback`, including the automatic rollback of `--atomic` (Helm 3) or `--rollback-on-failure`
+(Helm 4), re-applies the Secret stored in the target revision, so rolling back to a revision
+rendered before a rotation restores the old key. After rotating, run `helm upgrade` once so the
+release records the new key, and don't roll back past that revision. To keep keys out of the
+release history, use `admin.credentials.secretName`.
+
 
 ## Configuration examples
 
@@ -117,6 +219,26 @@ apisix:
 
 
 ## Upgrading
+
+### To 3.10.23
+
+Chart 3.10.23 no longer uses the publicly known default Admin API keys
+(`edd1c9f034335f136f87ad84b625c8f1` and `4054f7cf07e344346cd3f287985e76a2`).
+
+* If you set `admin.credentials.admin` and `viewer`, or `secretName`, nothing changes. Keys you set
+  explicitly are used as given, including the old default keys.
+* If your release used the defaults, `helm upgrade` generates new keys into the Secret
+  `<fullname>-admin-credentials` and the gateway stops accepting the old ones. Read the new keys as
+  described in [Admin API keys](#admin-api-keys) (the upgrade's NOTES print the command) and give
+  them to your Admin API clients. To keep using your current keys instead, set them in
+  `admin.credentials` or `admin.credentials.secretName` in the same upgrade.
+* `helm upgrade --reuse-values` (and Flux `spec.upgrade.preserveValues: true`) keeps the values of
+  the previous release, including the old default keys, so the gateway keeps using the publicly
+  known keys. Use `--reset-then-reuse-values` (Helm 3.14 or later) or pass your values again.
+* Argo CD and other tools that render the chart with `helm template` generate new keys on every
+  render (see [GitOps and offline rendering](#gitops-and-offline-rendering)). Create a Secret with
+  your keys and set `admin.credentials.secretName` in the same change that moves the application to
+  this chart version.
 
 ### To 0.1.11
 
