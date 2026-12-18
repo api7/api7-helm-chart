@@ -106,6 +106,82 @@ Scheme to use while connecting etcd
 {{- end }}
 
 {{/*
+Returns "true" when this release renders Admin API keys: only the traditional
+role has an Admin API (a fallback_cp in read mode makes the gateway a
+data_plane), and apisix.enableCustomizedConfig replaces the rendered
+configuration.
+*/}}
+{{- define "apisix.admin.credentials.enabled" -}}
+{{- $dataPlane := and .Values.deployment.fallback_cp (ne .Values.deployment.fallback_cp.mode "write") -}}
+{{- if and .Values.apisix.enabled (not $dataPlane) (not .Values.apisix.enableCustomizedConfig) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Name of the Secret that holds the keys the chart generates.
+*/}}
+{{- define "apisix.admin.credentials.generatedSecretName" -}}
+{{- printf "%s-admin-credentials" (include "apisix.fullname" .) -}}
+{{- end -}}
+
+{{/*
+Where a key comes from. Call with (dict "role" "admin|viewer" "context" $).
+  secret     the Secret named in admin.credentials.secretName
+  inline     the value of admin.credentials.<role>
+  generated  the Secret the chart generates (the value is empty)
+*/}}
+{{- define "apisix.admin.credentials.source" -}}
+{{- $c := .context.Values.admin.credentials -}}
+{{- if $c.secretName -}}
+secret
+{{- else if index $c .role -}}
+inline
+{{- else -}}
+generated
+{{- end -}}
+{{- end -}}
+
+{{/*
+Returns "true" when the chart generates at least one key.
+*/}}
+{{- define "apisix.admin.credentials.generated" -}}
+{{- if include "apisix.admin.credentials.enabled" . -}}
+{{- range $role := list "admin" "viewer" -}}
+{{- if eq (include "apisix.admin.credentials.source" (dict "role" $role "context" $)) "generated" -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Data of the generated Secret, as YAML. A key already stored in the Secret is
+kept, so helm upgrade never changes it; a missing key is generated, on install
+and on upgrade alike. A release installed with a chart version that defaulted
+to the publicly known keys has no such Secret, so its upgrade generates new
+keys and Admin API clients need them (NOTES.txt says where to read them).
+lookup returns nothing when the chart is rendered without access to the
+cluster (helm template, client-side --dry-run, Argo CD), so a new key is
+generated on every such render; those setups need admin.credentials.secretName.
+*/}}
+{{- define "apisix.admin.credentials.generatedData" -}}
+{{- $name := include "apisix.admin.credentials.generatedSecretName" . -}}
+{{- $existing := (lookup "v1" "Secret" .Release.Namespace $name).data | default dict -}}
+{{- $data := dict -}}
+{{- range $role := list "admin" "viewer" -}}
+{{- if eq (include "apisix.admin.credentials.source" (dict "role" $role "context" $)) "generated" -}}
+{{- if get $existing $role -}}
+{{- $_ := set $data $role (index $existing $role) -}}
+{{- else -}}
+{{- $_ := set $data $role (randAlphaNum 32 | b64enc) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $data -}}
+{{- end -}}
+
+{{/*
 Expand a port value (which may contain a port range) into a list of individual
 port numbers for K8s resource definitions.
 Input: a string like "2000-2100" or "127.0.0.1:2000-2100" or "9100"

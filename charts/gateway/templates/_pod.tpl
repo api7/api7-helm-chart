@@ -59,6 +59,21 @@ spec:
             secretKeyRef:
               name: {{ .Values.admin.credentials.secretName }}
               key: viewer
+      {{- else if include "apisix.admin.credentials.generated" . }}
+      {{- if eq (include "apisix.admin.credentials.source" (dict "role" "admin" "context" $)) "generated" }}
+        - name: APISIX_ADMIN_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "apisix.admin.credentials.generatedSecretName" . }}
+              key: admin
+      {{- end }}
+      {{- if eq (include "apisix.admin.credentials.source" (dict "role" "viewer" "context" $)) "generated" }}
+        - name: APISIX_VIEWER_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "apisix.admin.credentials.generatedSecretName" . }}
+              key: viewer
+      {{- end }}
       {{- end }}
       envFrom:
         {{- if .Values.apisix.extraEnvVarsCM }}
