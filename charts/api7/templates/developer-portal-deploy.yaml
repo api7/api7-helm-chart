@@ -82,6 +82,9 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           env:
+          {{- with (include "api7ee3.encryptionKeyringEnv" (dict "context" $ "extraEnvVars" .Values.developer_portal.extraEnvVars)) }}
+            {{- . | nindent 12 }}
+          {{- end }}
           {{- if .Values.developer_portal.extraEnvVars }}
           {{- include "api7ee3.tplvalues.render" (dict "value" .Values.developer_portal.extraEnvVars "context" $) | nindent 12 }}
           {{- end }}

@@ -260,9 +260,10 @@ apisix:
 | apisix.httpRouter | string | `"radixtree_host_uri"` | Defines how apisix handles routing: - radixtree_uri: match route by uri(base on radixtree) - radixtree_host_uri: match route by host + uri(base on radixtree) - radixtree_uri_with_parameter: match route by uri with parameters |
 | apisix.image.pullPolicy | string | `"Always"` | API7 Gateway image pull policy |
 | apisix.image.repository | string | `"api7/api-gateway"` | API7 Gateway image repository |
-| apisix.image.tag | string | `"3.10.12"` | API7 Gateway image tag Overrides the image tag whose default is the chart appVersion. |
+| apisix.image.tag | string | `"3.10.13"` | API7 Gateway image tag Overrides the image tag whose default is the chart appVersion. |
 | apisix.kind | string | `"Deployment"` | Use a `DaemonSet` or `Deployment` |
-| apisix.lru | object | `{"secret":{"count":512,"neg_count":512,"neg_ttl":60,"ttl":300}}` | fine tune the parameters of LRU cache for some features like secret |
+| apisix.lru | object | `{"consumer":{"count":4096},"secret":{"count":512,"neg_count":512,"neg_ttl":60,"ttl":300}}` | fine tune the parameters of LRU cache for some features like secret |
+| apisix.lru.consumer.count | int | `4096` | Size of each per-worker cache of consumer and credential authentication entries. Set it above the number of consumers and credentials that carry auth plugins. |
 | apisix.lru.secret.count | int | `512` | Maximum number of cached secret values |
 | apisix.lru.secret.neg_count | int | `512` | Maximum number of cached negative (failed lookup) results |
 | apisix.lru.secret.neg_ttl | int | `60` | TTL in seconds for cached negative (failed lookup) results |
