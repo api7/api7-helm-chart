@@ -171,14 +171,21 @@ listener points at the directory its Secret is mounted in.
 
 {{/*
 "aisix.listenerTLSJson" is the gateway's `tls` block for a listener whose
-Secret is mounted at .dir, from a `tls` value carrying `postQuantumKeyExchange`
-(null or absent = the gateway default). Shared by `listeners[].tls` and
+Secret is mounted at .dir, from a `tls` value carrying `postQuantumKeyExchange`,
+`minVersion` and `keyExchangeGroups` (null or absent = the gateway default).
+Shared by `listeners[].tls` and
 `admin.tls`, which the gateway reads into the same struct.
 */}}
 {{- define "aisix.listenerTLSJson" -}}
 {{- $tls := dict "cert_file" (printf "%s/tls.crt" .dir) "key_file" (printf "%s/tls.key" .dir) }}
 {{- if and (hasKey .tls "postQuantumKeyExchange") (not (kindIs "invalid" .tls.postQuantumKeyExchange)) }}
 {{- $_ := set $tls "post_quantum_key_exchange" .tls.postQuantumKeyExchange }}
+{{- end }}
+{{- if .tls.minVersion }}
+{{- $_ := set $tls "min_version" .tls.minVersion }}
+{{- end }}
+{{- if and (hasKey .tls "keyExchangeGroups") (not (kindIs "invalid" .tls.keyExchangeGroups)) }}
+{{- $_ := set $tls "key_exchange_groups" .tls.keyExchangeGroups }}
 {{- end }}
 {{- toJson $tls }}
 {{- end }}
