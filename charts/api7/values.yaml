@@ -18,13 +18,13 @@ global:
 # Enable it in its own rollout, never with an upgrade (older binaries read
 # encrypted values as plain text): upgrade every component first, then set the
 # keyring on every component and restart them all, then run
-# `api7-ee-dashboard encryption re-encrypt`. Once enabled, keep the keyring
-# through later upgrades. To rotate, prepend the new key on every component
-# and restart them all before re-encrypting. Run re-encrypt again until it
-# reports nothing left before removing an old key. Pause writes through the
-# dashboard and the Admin API while enabling or rotating the keyring and while
-# re-encrypting: a pod that does not have the new key yet cannot read data
-# written with it.
+# `/usr/local/api7/api7-ee-dashboard encryption re-encrypt` in the dashboard
+# pod. Once enabled, keep the keyring through later upgrades. To rotate,
+# prepend the new key on every component and restart them all before
+# re-encrypting. Run re-encrypt again until it reports nothing left before
+# removing an old key. Pause writes through the dashboard and the Admin API
+# while enabling or rotating the keyring and while re-encrypting: a pod that
+# does not have the new key yet cannot read data written with it.
 encryption:
   # -- Name of an existing Kubernetes Secret holding the at-rest encryption keyring.
   # When set, API7_ENCRYPTION_KEYRING is injected into dashboard, dp-manager
