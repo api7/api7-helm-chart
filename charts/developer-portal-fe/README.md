@@ -1,6 +1,6 @@
 # developer-portal-fe
 
-![Version: 0.2.1](https://img.shields.io/badge/Version-0.2.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.14.0](https://img.shields.io/badge/AppVersion-0.14.0-informational?style=flat-square)
+![Version: 0.2.2](https://img.shields.io/badge/Version-0.2.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.15.3](https://img.shields.io/badge/AppVersion-0.15.3-informational?style=flat-square)
 
 A Helm chart for API7 Developer Portal Frontend
 
@@ -136,7 +136,7 @@ developerPortal:
 | developerPortal.extraVolumes | list | `[]` |  |
 | developerPortal.image.pullPolicy | string | `"IfNotPresent"` |  |
 | developerPortal.image.repository | string | `"api7/api7-ee-developer-portal-fe"` |  |
-| developerPortal.image.tag | string | `"0.14.0"` |  |
+| developerPortal.image.tag | string | `"0.15.3"` |  |
 | developerPortal.livenessProbe.failureThreshold | int | `10` |  |
 | developerPortal.livenessProbe.initialDelaySeconds | int | `30` |  |
 | developerPortal.livenessProbe.path | string | `"/"` |  |
@@ -192,6 +192,19 @@ developerPortal:
 | topologySpreadConstraints | list | `[]` |  |
 
 ## Upgrading
+
+### To 0.2.2
+
+The bundled application moves from 0.14.0 to 0.15.3. Existing values keep
+working, with these differences:
+
+- The image is now distroless: it has no shell, and it runs as UID 65532
+  instead of 1001. Adjust overrides that start a shell in the container, and
+  file ownership on volumes added through `developerPortal.extraVolumes`.
+- `auth.socialProviders` can be used again.
+- The database is migrated when the first new Pod starts. The migration stops,
+  and the Pod does not start, if two rows of the `accounts` table have the same
+  provider and account ID. Back up the database before upgrading.
 
 ### To 0.2.0
 

@@ -173,8 +173,10 @@ data:
           count: {{ .Values.apisix.lru.secret.count }}
           neg_ttl: {{ .Values.apisix.lru.secret.neg_ttl }}
           neg_count: {{ .Values.apisix.lru.secret.neg_count }}
+        {{- with .Values.apisix.lru.consumer }}
         consumer:
-          count: {{ .Values.apisix.lru.consumer.count }}
+          count: {{ .count }}
+        {{- end }}
 
       tracing: {{ .Values.apisix.tracing }}
 

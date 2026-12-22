@@ -113,6 +113,19 @@ developerPortal:
 
 ## Upgrading
 
+### To 0.2.2
+
+The bundled application moves from 0.14.0 to 0.15.3. Existing values keep
+working, with these differences:
+
+- The image is now distroless: it has no shell, and it runs as UID 65532
+  instead of 1001. Adjust overrides that start a shell in the container, and
+  file ownership on volumes added through `developerPortal.extraVolumes`.
+- `auth.socialProviders` can be used again.
+- The database is migrated when the first new Pod starts. The migration stops,
+  and the Pod does not start, if two rows of the `accounts` table have the same
+  provider and account ID. Back up the database before upgrading.
+
 ### To 0.2.0
 
 The bundled application moves from 0.5.7 to 0.14.0, which requires `auth.secret`
