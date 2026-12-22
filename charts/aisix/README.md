@@ -503,6 +503,28 @@ A rotated certificate reaches the gateway as a changed file in that mount; roll
 the pods to pick it up with
 `kubectl rollout restart deploy/<release>-aisix -n <namespace>`.
 
+A TLS listener's `tls` also takes the handshake policy: `minVersion` (`TLSv1.2`
+or `TLSv1.3`, the lowest version it accepts) and `keyExchangeGroups` (the only
+key-exchange groups it accepts, by IANA name, most preferred first, with no
+fallback). For example, to accept only TLS 1.3 with hybrid post-quantum key
+exchange:
+
+```yaml
+listeners:
+  - name: https
+    containerPort: 3443
+    servicePort: 443
+    tls:
+      secretName: aisix-proxy-tls
+      minVersion: TLSv1.3
+      keyExchangeGroups: [X25519MLKEM768]
+```
+
+`admin.tls` takes the same two settings. The gateway's outbound connections
+read `config.upstream.tls.min_version` and
+`config.upstream.tls.key_exchange_groups`. An unknown group name stops the
+gateway at startup with the key named.
+
 ### Bind a privileged port
 
 The image carries the `CAP_NET_BIND_SERVICE` file capability, so the gateway binds
@@ -633,6 +655,8 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | admin.keys | list | `[]` | Admin keys, rendered into a chart-managed Secret and passed to the gateway from it. A key cannot contain a comma |
 | admin.service.annotations | object | `{}` | Extra annotations for the admin Service |
 | admin.service.port | int | `3001` | Admin Service port |
+| admin.tls.keyExchangeGroups | list | `nil` | The only key-exchange groups the admin listener accepts, by IANA name, most preferred first, with no fallback — e.g. `[X25519MLKEM768]`. Null leaves the gateway default. Cannot be combined with `postQuantumKeyExchange: false` |
+| admin.tls.minVersion | string | `nil` | The lowest TLS version the admin listener accepts: `TLSv1.2` or `TLSv1.3`. Null leaves the gateway default (TLS 1.2 and 1.3) |
 | admin.tls.postQuantumKeyExchange | bool | `nil` | Set false to restrict the admin listener to classical TLS 1.3 key-exchange groups. `null` leaves the gateway default (hybrid post-quantum on) |
 | admin.tls.secretName | string | `""` | Serve the Admin API over HTTPS with the certificate and key in this `kubernetes.io/tls` Secret (keys `tls.crt` / `tls.key`), mounted read-only at `/etc/aisix/admin-tls`. Empty serves plain HTTP |
 | affinity | object | `{}` | Affinity rules for the gateway pods |
@@ -699,6 +723,8 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | config.upstream.tls.ca_file | string | `nil` | Extra CA bundle, added to the platform trust store, for every upstream TLS handshake. Mount the file through `extraVolumes` |
 | config.upstream.tls.client_cert_file | string | `nil` | Client certificate for mutual TLS to upstreams |
 | config.upstream.tls.client_key_file | string | `nil` | Client key for mutual TLS to upstreams |
+| config.upstream.tls.key_exchange_groups | list | `nil` | The only key-exchange groups offered on every outbound TLS connection, by IANA name, most preferred first, with no fallback — e.g. `[X25519MLKEM768]`. Accepted names: X25519MLKEM768, SecP256r1MLKEM768, x25519, secp256r1, secp384r1, MLKEM768, MLKEM1024. Null leaves the gateway default. Overrides a provider key's `post_quantum_key_exchange: false`; cannot be combined with `post_quantum_key_exchange: false` here |
+| config.upstream.tls.min_version | string | `nil` | The lowest TLS version for every outbound TLS connection (providers, MCP, Redis, etcd, the control plane, AWS SDK): `TLSv1.2` or `TLSv1.3`. Null leaves the gateway default (TLS 1.2 and 1.3) |
 | config.upstream.tls.post_quantum_key_exchange | bool | `true` | Enable hybrid post-quantum key exchange (X25519MLKEM768) on supported outbound HTTP, WebSocket, and MCP TLS 1.3 handshakes. Set false to restrict them to classical groups (X25519, secp256r1, secp384r1). Does not affect AWS SDK (Bedrock/S3) or Redis TLS stacks |
 | config.upstream.tls.verify | bool | `true` | Verify upstream certificates. false accepts any certificate — test use only |
 | configSecrets | object | `{}` | Configuration keys that hold a credential, each read from a Secret you supply and handed to the gateway as an environment variable (which overrides the config file), never written to the ConfigMap. Keyed by the configuration path: `cache.redis.url`, `cache.redis.username`, `cache.redis.password`, `ratelimit.redis.username`, `ratelimit.redis.password` or `id_signing_key` (the secret standalone mode signs file, batch, fine-tuning job and video ids with). For example `{cache.redis.password: {secretName: redis-auth, key: password}}` |
