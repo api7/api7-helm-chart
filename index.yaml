@@ -1999,6 +1999,33 @@ entries:
     version: 0.0.1
   api7ee3:
   - apiVersion: v2
+    appVersion: 3.10.13
+    created: "2026-12-22T10:05:58.632426142Z"
+    dependencies:
+    - condition: prometheus.builtin
+      name: prometheus
+      repository: https://charts.bitnami.com/bitnami
+      version: 0.5.1
+    - condition: postgresql.builtin
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 12.12.10
+    - condition: jaeger.builtin
+      name: jaeger
+      repository: https://jaegertracing.github.io/helm-charts
+      version: 4.4.7
+    description: A Helm chart for Kubernetes
+    digest: ded0fe0a57ab503a58283ca309173aca2b8e4eac79ee5c79393cb373115bd3b4
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: api7ee3
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/api7ee3-3.10.20/api7ee3-3.10.20.tgz
+    version: 3.10.20
+  - apiVersion: v2
     appVersion: 3.10.12
     created: "2026-12-08T12:05:12.111076597Z"
     dependencies:
@@ -5642,6 +5669,25 @@ entries:
     version: 0.14.0
   developer-portal-fe:
   - apiVersion: v2
+    appVersion: 0.15.3
+    created: "2026-12-22T10:05:58.919411154Z"
+    dependencies:
+    - condition: postgresql.builtin
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 12.12.10
+    description: A Helm chart for API7 Developer Portal Frontend
+    digest: 90c27f126533f92465218c5374a90be455768def254ed2d5426148aee4664215
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: developer-portal-fe
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/developer-portal-fe-0.3.0/developer-portal-fe-0.3.0.tgz
+    version: 0.3.0
+  - apiVersion: v2
     appVersion: 0.14.0
     created: "2026-11-30T03:04:03.922319191Z"
     dependencies:
@@ -5718,6 +5764,25 @@ entries:
     - https://github.com/api7/api7-helm-chart/releases/download/developer-portal-fe-0.1.0/developer-portal-fe-0.1.0.tgz
     version: 0.1.0
   gateway:
+  - apiVersion: v2
+    appVersion: 3.10.13
+    created: "2026-12-22T10:05:59.174860403Z"
+    dependencies:
+    - condition: etcd.enabled
+      name: etcd
+      repository: https://charts.bitnami.com/bitnami
+      version: 8.7.7
+    description: A Helm chart for API7 Gateway
+    digest: e8e2b477d0c5fc7575e7f38f0b24493898029b3339a5f219fdd56917c77d6a21
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: gateway
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/gateway-3.10.24/gateway-3.10.24.tgz
+    version: 3.10.24
   - apiVersion: v2
     appVersion: 3.10.12
     created: "2026-12-18T12:30:30.027383426Z"
@@ -8109,4 +8174,4 @@ entries:
     urls:
     - https://github.com/api7/api7-helm-chart/releases/download/ngxdig-0.1.0/ngxdig-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-18T12:30:30.02810403Z"
+generated: "2026-12-22T10:05:59.17545676Z"
