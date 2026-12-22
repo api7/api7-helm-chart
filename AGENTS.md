@@ -106,7 +106,7 @@ How the chart implements it:
 
 That is not a licence to skip chart releases: pass-through only means a user is never *blocked* on one, while `values.yaml` is still how they find out an option exists. When the application adds config worth surfacing, add it under `developerPortal.config` and cut a chart release. Write it as a commented example rather than a live default — a live default pins the application's default of that day into the chart and keeps overriding it after the application moves on.
 
-To verify a rendered config, run it through the image's own loader: `docker run --rm -v $PWD/config.yaml:/app/apps/site/config.yaml -e PORTAL_TOKEN=x -e DB_URL=x -e AUTH_SECRET=$(head -c 32 /dev/zero | tr '\0' a) --entrypoint sh api7/api7-ee-developer-portal-fe:<ver> -c 'node preflight.js'` — reaching the `Portal URL:` line means the config validated (the portal/database checks after it need a live backend). That mount path is fixed: the standalone server chdirs into `apps/site`, and preflight looks there.
+To verify a rendered config, start the image with it: `docker run --rm -v $PWD/config.yaml:/app/apps/site/config.yaml -e PORTAL_TOKEN=x -e DB_URL=x -e AUTH_SECRET=$(head -c 32 /dev/zero | tr '\0' a) api7/api7-ee-developer-portal-fe:<ver>` — reaching the `Portal URL:` line means the config validated (the portal/database checks after it need a live backend, so the container then exits). The image is distroless since 0.15: it has no shell and no separate preflight script. That mount path is fixed: the server looks for `config.yaml` in its working directory, `/app/apps/site`.
 
 ## User upgrade guidance
 

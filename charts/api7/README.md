@@ -1,6 +1,6 @@
 # api7ee3
 
-![Version: 3.10.19](https://img.shields.io/badge/Version-3.10.19-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 3.10.12](https://img.shields.io/badge/AppVersion-3.10.12-informational?style=flat-square)
+![Version: 3.10.20](https://img.shields.io/badge/Version-3.10.20-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 3.10.13](https://img.shields.io/badge/AppVersion-3.10.13-informational?style=flat-square)
 
 A Helm chart for Kubernetes
 
@@ -32,7 +32,7 @@ A Helm chart for Kubernetes
 | dashboard.extraVolumes | list | `[]` |  |
 | dashboard.image.pullPolicy | string | `"Always"` |  |
 | dashboard.image.repository | string | `"api7/api7-ee-3-integrated"` |  |
-| dashboard.image.tag | string | `"3.10.12"` |  |
+| dashboard.image.tag | string | `"3.10.13"` |  |
 | dashboard.keyCertSecret | string | `""` |  |
 | dashboard.livenessProbe.failureThreshold | int | `30` |  |
 | dashboard.livenessProbe.initialDelaySeconds | int | `180` |  |
@@ -52,6 +52,7 @@ A Helm chart for Kubernetes
 | dashboard_configuration.consumer_proxy.cache_failure_ttl | int | `60` |  |
 | dashboard_configuration.consumer_proxy.cache_success_count | int | `512` |  |
 | dashboard_configuration.consumer_proxy.cache_success_ttl | int | `60` |  |
+| dashboard_configuration.consumer_proxy.disable_max_consumers | int | `50000` |  |
 | dashboard_configuration.consumer_proxy.enable | bool | `false` |  |
 | dashboard_configuration.database.dsn | string | `"postgres://api7ee:changeme@api7-postgresql:5432/api7ee"` |  |
 | dashboard_configuration.database.max_idle_time | string | `"30s"` |  |
@@ -88,6 +89,9 @@ A Helm chart for Kubernetes
 | dashboard_configuration.security.ip_restriction.deny_list | list | `[]` |  |
 | dashboard_configuration.security.ip_restriction.message | string | `"Access denied"` |  |
 | dashboard_configuration.security.ip_restriction.response_code | int | `403` |  |
+| dashboard_configuration.security.ssrf_protection | object | `{"allow_list":[],"deny_list":[],"enable":false}` | ssrf_protection restricts the destinations the dashboard connects to when it requests a user-configured network endpoint (LDAP, OIDC, SAML and CAS login options, SMTP, alert and approval webhooks, Nacos and Consul service registries). Disabled by default so internal endpoints keep working; enable to block SSRF to internal, loopback and link-local addresses. Cloud instance metadata addresses are always blocked. |
+| dashboard_configuration.security.ssrf_protection.allow_list | list | `[]` | CIDRs always permitted even if otherwise internal |
+| dashboard_configuration.security.ssrf_protection.deny_list | list | `[]` | extra CIDRs to block on top of the built-in internal ranges |
 | dashboard_configuration.security.trusted_proxies | list | `["0.0.0.0/0","::/0"]` | A list of network origins (IPv4 addresses, IPv4 CIDRs, IPv6 addresses or IPv6 CIDRs) from which to trust request's headers("X-Forwarded-For", "X-Real-IP") that contain alternative client IP. |
 | dashboard_configuration.server.listen.disable | bool | `true` |  |
 | dashboard_configuration.server.listen.host | string | `"0.0.0.0"` |  |
@@ -130,7 +134,7 @@ A Helm chart for Kubernetes
 | developer_portal.extraVolumes | list | `[]` |  |
 | developer_portal.image.pullPolicy | string | `"Always"` |  |
 | developer_portal.image.repository | string | `"api7/api7-ee-developer-portal"` |  |
-| developer_portal.image.tag | string | `"3.10.12"` |  |
+| developer_portal.image.tag | string | `"3.10.13"` |  |
 | developer_portal.keyCertSecret | string | `""` |  |
 | developer_portal.livenessProbe.failureThreshold | int | `10` |  |
 | developer_portal.livenessProbe.initialDelaySeconds | int | `60` |  |
@@ -152,7 +156,7 @@ A Helm chart for Kubernetes
 | developer_portal_configuration.log.access_log | string | `"stdout"` |  |
 | developer_portal_configuration.log.level | string | `"warn"` | Allowed values: `debug`, `info`, `warn`, `error` |
 | developer_portal_configuration.log.output | string | `"stderr"` |  |
-| developer_portal_configuration.security.ssrf_protection | object | `{"allow_list":[],"deny_list":[],"enable":false}` | ssrf_protection restricts the destinations the developer portal connects to when it requests a user-configured network endpoint (approval webhooks, the DCR client registration bridge). Disabled by default so internal endpoints keep working; enable to block SSRF to internal, loopback, link-local and cloud-metadata addresses. |
+| developer_portal_configuration.security.ssrf_protection | object | `{"allow_list":[],"deny_list":[],"enable":false}` | ssrf_protection restricts the destinations the developer portal connects to when it requests a user-configured network endpoint (approval webhooks, the DCR client registration bridge). Disabled by default so internal endpoints keep working; enable to block SSRF to internal, loopback and link-local addresses. Cloud instance metadata addresses are always blocked. |
 | developer_portal_configuration.security.ssrf_protection.allow_list | list | `[]` | CIDRs always permitted even if otherwise internal |
 | developer_portal_configuration.security.ssrf_protection.deny_list | list | `[]` | extra CIDRs to block on top of the built-in internal ranges |
 | developer_portal_configuration.server.listen.host | string | `"0.0.0.0"` |  |
@@ -185,7 +189,7 @@ A Helm chart for Kubernetes
 | dp_manager.extraVolumes | list | `[]` |  |
 | dp_manager.image.pullPolicy | string | `"Always"` |  |
 | dp_manager.image.repository | string | `"api7/api7-ee-dp-manager"` |  |
-| dp_manager.image.tag | string | `"3.10.12"` |  |
+| dp_manager.image.tag | string | `"3.10.13"` |  |
 | dp_manager.livenessProbe.failureThreshold | int | `10` |  |
 | dp_manager.livenessProbe.initialDelaySeconds | int | `60` |  |
 | dp_manager.livenessProbe.periodSeconds | int | `3` |  |
@@ -252,13 +256,16 @@ A Helm chart for Kubernetes
 | dp_manager_service.tlsPort | int | `7943` |  |
 | dp_manager_service.trafficDistribution | string | `""` | Service traffic distribution preference (e.g. PreferSameZone). Empty omits the field. Supported values depend on the Kubernetes version and feature gates. |
 | dp_manager_service.type | string | `"ClusterIP"` |  |
+| encryption | object | `{"existingSecret":"","existingSecretKey":"keyring"}` | Control-plane database at-rest encryption (AES-256-GCM), off by default. The keyring is a comma-separated list of 32-byte keys (`base64:<base64>` or a raw 32-byte string); the first encrypts new writes, every listed key can decrypt. Keep it in a Secret, e.g. `kubectl create secret generic api7-encryption-keyring --from-literal=keyring="base64:$(openssl rand -base64 32)"`. Enable it in its own rollout, never with an upgrade (older binaries read encrypted values as plain text): upgrade every component first, then set the keyring on every component and restart them all, then run `/usr/local/api7/api7-ee-dashboard encryption re-encrypt` in the dashboard pod. Once enabled, keep the keyring through later upgrades. To rotate, prepend the new key on every component and restart them all before re-encrypting. Run re-encrypt again until it reports nothing left before removing an old key. Pause writes through the dashboard and the Admin API while enabling or rotating the keyring and while re-encrypting: a pod that does not have the new key yet cannot read data written with it. |
+| encryption.existingSecret | string | `""` | Name of an existing Kubernetes Secret holding the at-rest encryption keyring. When set, API7_ENCRYPTION_KEYRING is injected into dashboard, dp-manager and developer-portal pods. Leave empty to keep the built-in legacy key. |
+| encryption.existingSecretKey | string | `"keyring"` | Key within `existingSecret` holding the keyring string. |
 | file_server.enabled | bool | `false` |  |
 | file_server.extraEnvVars | list | `[]` |  |
 | file_server.extraVolumeMounts | list | `[]` |  |
 | file_server.extraVolumes | list | `[]` |  |
 | file_server.image.pullPolicy | string | `"Always"` |  |
 | file_server.image.repository | string | `"api7/api7-ee-file-server"` |  |
-| file_server.image.tag | string | `"3.10.12"` |  |
+| file_server.image.tag | string | `"3.10.13"` |  |
 | file_server.livenessProbe.failureThreshold | int | `10` |  |
 | file_server.livenessProbe.initialDelaySeconds | int | `60` |  |
 | file_server.livenessProbe.periodSeconds | int | `3` |  |

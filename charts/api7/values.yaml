@@ -10,6 +10,29 @@ global:
   ##
   storageClass: ""
 
+# -- Control-plane database at-rest encryption (AES-256-GCM), off by default.
+# The keyring is a comma-separated list of 32-byte keys (`base64:<base64>` or
+# a raw 32-byte string); the first encrypts new writes, every listed key can
+# decrypt. Keep it in a Secret, e.g.
+# `kubectl create secret generic api7-encryption-keyring --from-literal=keyring="base64:$(openssl rand -base64 32)"`.
+# Enable it in its own rollout, never with an upgrade (older binaries read
+# encrypted values as plain text): upgrade every component first, then set the
+# keyring on every component and restart them all, then run
+# `/usr/local/api7/api7-ee-dashboard encryption re-encrypt` in the dashboard
+# pod. Once enabled, keep the keyring through later upgrades. To rotate,
+# prepend the new key on every component and restart them all before
+# re-encrypting. Run re-encrypt again until it reports nothing left before
+# removing an old key. Pause writes through the dashboard and the Admin API
+# while enabling or rotating the keyring and while re-encrypting: a pod that
+# does not have the new key yet cannot read data written with it.
+encryption:
+  # -- Name of an existing Kubernetes Secret holding the at-rest encryption keyring.
+  # When set, API7_ENCRYPTION_KEYRING is injected into dashboard, dp-manager
+  # and developer-portal pods. Leave empty to keep the built-in legacy key.
+  existingSecret: ""
+  # -- Key within `existingSecret` holding the keyring string.
+  existingSecretKey: "keyring"
+
 dashboard:
   replicaCount: 1
   # Specifies the name of Secret for dashboard TLS configuration, and files store under /app/certs directory
@@ -28,7 +51,7 @@ dashboard:
     repository: api7/api7-ee-3-integrated
     pullPolicy: Always
     # Overrides the image tag whose default is the chart appVersion.
-    tag: "3.10.12"
+    tag: "3.10.13"
   # Resources of the deployment.
   # It has a higher priority than the common resources configuration:
   # when this field is configured, it is used first in the deployment,
@@ -67,7 +90,7 @@ dp_manager:
     repository: api7/api7-ee-dp-manager
     pullPolicy: Always
     # Overrides the image tag whose default is the chart appVersion.
-    tag: "3.10.12"
+    tag: "3.10.13"
   # Resources of the deployment.
   # It has a higher priority than the common resources configuration:
   # when this field is configured, it is used first in the deployment,
@@ -113,7 +136,7 @@ file_server:
   image:
     repository: api7/api7-ee-file-server
     pullPolicy: Always
-    tag: "3.10.12"
+    tag: "3.10.13"
 
   extraEnvVars: []
   extraVolumes: []
@@ -137,7 +160,7 @@ developer_portal:
     repository: api7/api7-ee-developer-portal
     pullPolicy: Always
     # Overrides the image tag whose default is the chart appVersion.
-    tag: "3.10.12"
+    tag: "3.10.13"
 
   extraEnvVars: []
   extraVolumes: []
@@ -477,6 +500,10 @@ dashboard_configuration:
     cache_success_ttl: 60
     cache_failure_count: 512
     cache_failure_ttl: 60
+    # The most consumers the dashboard syncs to etcd when it starts with enable set to false
+    # while the consumer proxy is enabled; with more consumers it refuses to start. Raise it
+    # to disable the consumer proxy with more consumers.
+    disable_max_consumers: 50000
   developer_proxy:
     cache_success_count: 256
     cache_success_ttl: 15
@@ -522,11 +549,64 @@ dashboard_configuration:
       deny_list: []
       message: "Access denied"
       response_code: 403
+    # -- ssrf_protection restricts the destinations the dashboard connects to when it
+    # requests a user-configured network endpoint (LDAP, OIDC, SAML and CAS login options,
+    # SMTP, alert and approval webhooks, Nacos and Consul service registries). Disabled by default so
+    # internal endpoints keep working; enable to block SSRF to internal, loopback and
+    # link-local addresses. Cloud instance metadata addresses are always blocked.
+    ssrf_protection:
+      enable: false
+      # -- CIDRs always permitted even if otherwise internal
+      allow_list: []
+      # -- extra CIDRs to block on top of the built-in internal ranges
+      deny_list: []
   # license:
   #   file_path: "/app/licenses/license.txt" # the file path of license file, (e.g. /app/licenses/license.txt)
   jaeger:
     addr: "http://api7-jaeger:16686"
     timeout: 30s
+  # -- What signs the client certificates of API7 Gateway data planes: builtin
+  # (the CA the control plane generated, the default) or vault, the PKI secrets
+  # engine of HashiCorp Vault. With vault, Vault holds the CA key and generates
+  # the certificate key, which is returned once and not stored; the role decides
+  # the key type, the extensions and the maximum validity. Diagnostic agents
+  # keep the built-in CA. dp-manager must trust the Vault root: set
+  # dp_manager_configuration.server.dataplane_ca_file.
+  # This section is rendered into a ConfigMap: keep the token and secret_id in
+  # a Secret and reference them as ${ENV}, which the dashboard expands at
+  # startup, with dashboard.extraEnvVars:
+  #   extraEnvVars:
+  #     - name: DP_VAULT_TOKEN
+  #       valueFrom:
+  #         secretKeyRef:
+  #           name: dp-vault
+  #           key: token
+  # dataplane_certificate:
+  #   provider: builtin  # builtin | vault
+  #   vault:
+  #     address: "https://vault:8200"
+  #     namespace: ""
+  #     auth:
+  #       method: token  # token | approle | kubernetes
+  #       token: "${DP_VAULT_TOKEN}"
+  #       # role_id: ""
+  #       # secret_id: "${DP_VAULT_SECRET_ID}"
+  #       # role: ""        # for kubernetes auth
+  #       # mount_path: ""  # optional auth mount path
+  #     tls:
+  #       ca_cert: ""
+  #       insecure: false
+  #     # The PKI secrets engine and the role it issues with. The role must
+  #     # allow the certificate id as the common name (allow_any_name) and set
+  #     # client_flag. The Vault policy needs, with this mount and role:
+  #     #   path "pki/issue/dataplane" { capabilities = ["update"] }
+  #     #   path "pki/revoke" { capabilities = ["update"] }
+  #     # The second revokes a certificate Vault issued shorter than requested,
+  #     # which is refused; it allows revoking any certificate of the mount, so
+  #     # give the data planes a mount of their own.
+  #     mount: pki
+  #     role: dataplane
+  #     timeout: 30s
 
 dp_manager_configuration:
   server:
@@ -556,6 +636,12 @@ dp_manager_configuration:
     # advertise:
     #   host: ""
     #   port: ""
+    # -- CA certificates (PEM) trusted for data plane client certificates on top
+    # of the built-in ones, such as the root of the HashiCorp Vault PKI the
+    # dashboard issues with (dashboard_configuration.dataplane_certificate).
+    # Mount the file with dp_manager.extraVolumes and extraVolumeMounts. Read at
+    # startup: restart dp-manager after changing it.
+    # dataplane_ca_file: "/app/certs/dataplane-ca.crt"
   log:
     # -- Allowed values: `debug`, `info`, `warn`, `error`
     level: warn
@@ -675,7 +761,8 @@ developer_portal_configuration:
     # -- ssrf_protection restricts the destinations the developer portal connects to when it
     # requests a user-configured network endpoint (approval webhooks, the DCR client
     # registration bridge). Disabled by default so internal endpoints keep working; enable to
-    # block SSRF to internal, loopback, link-local and cloud-metadata addresses.
+    # block SSRF to internal, loopback and link-local addresses. Cloud instance metadata
+    # addresses are always blocked.
     ssrf_protection:
       enable: false
       # -- CIDRs always permitted even if otherwise internal

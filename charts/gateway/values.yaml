@@ -161,6 +161,10 @@ apisix:
       neg_ttl: 60
       # -- Maximum number of cached negative (failed lookup) results
       neg_count: 512
+    consumer:
+      # -- Size of each per-worker cache of consumer and credential authentication entries.
+      # Set it above the number of consumers and credentials that carry auth plugins.
+      count: 4096
 
   # -- Enable comprehensive request lifecycle tracing (SSL/SNI, rewrite, access, header_filter, body_filter, and log).
   # When disabled, OpenTelemetry collects only a single span per request.
@@ -209,7 +213,7 @@ apisix:
     pullPolicy: Always
     # -- API7 Gateway image tag
     # Overrides the image tag whose default is the chart appVersion.
-    tag: 3.10.12
+    tag: 3.10.13
 
   # -- Use a `DaemonSet` or `Deployment`
   kind: Deployment
@@ -244,9 +248,12 @@ apisix:
     # fsGroup: 2000
   # -- Set the securityContext for API7 Gateway container
   securityContext: {}
+    # NET_BIND_SERVICE is a file capability of the image's nginx binary: without it, nginx cannot start.
     # capabilities:
     #   drop:
     #   - ALL
+    #   add:
+    #   - NET_BIND_SERVICE
     # readOnlyRootFilesystem: true
     # runAsNonRoot: true
     # runAsUser: 1000

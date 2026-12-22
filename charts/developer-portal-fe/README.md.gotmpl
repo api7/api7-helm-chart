@@ -113,6 +113,87 @@ developerPortal:
 
 ## Upgrading
 
+### To 0.3.0
+
+The bundled application moves from 0.14.0 to 0.15.3. If you use
+`auth.genericOAuthProviders`, single sign-on needs manual changes: without them,
+sign-in fails or existing users lose access to their accounts. Follow these
+steps in order.
+
+1. Back up the portal database. The first new Pod migrates it, and 0.14.0 cannot
+   create accounts in the migrated database, so going back to an earlier chart
+   version means restoring this backup.
+
+2. Check for duplicate accounts. The migration stops, and the new Pod does not
+   start, if this query returns any row (add the schema name if you set
+   `db.schema`):
+
+   ```sql
+   SELECT provider_id, account_id, count(*)
+   FROM accounts
+   GROUP BY provider_id, account_id
+   HAVING count(*) > 1;
+   ```
+
+3. For each entry in `auth.genericOAuthProviders`, register the new callback URL
+   at the identity provider. Keep the old one until the upgrade is finished.
+
+   | Chart version | Callback URL |
+   | :--- | :--- |
+   | 0.2.x | `<app.baseURL>/api/auth/oauth2/callback/<providerId>` |
+   | 0.3.0 | `<app.baseURL>/api/auth/callback/<providerId>` |
+
+   The old path returns 404 after the upgrade. If an entry sets `redirectURI`,
+   change it to the new URL in the values you upgrade with.
+
+4. For each of these entries, set `accountIssuer` to `local:oauth:` followed by
+   the `providerId`, exactly as it is written in `providerId`:
+
+   ```yaml
+   developerPortal:
+     config:
+       auth:
+         genericOAuthProviders:
+           - providerId: keycloak
+             accountIssuer: "local:oauth:keycloak"
+             discoveryUrl: https://sso.example.com/realms/main/.well-known/openid-configuration
+             clientId: devportal
+             clientSecret: ${OIDC_CLIENT_SECRET}
+   ```
+
+   The application now matches an account by issuer as well as by account ID, and
+   the migration gives existing accounts this issuer. Without the setting, the
+   issuer from the discovery document is used and existing accounts do not match:
+   the user is rejected with `account_not_linked` if the identity provider
+   returns `email_verified: false`, and gets a second account record if it
+   returns `true`. Keep the setting after the upgrade.
+
+   Without `accountIssuer`, the portal also needs the discovery URL to be
+   reachable when it starts. If it is not, every request returns 500 and the
+   probes restart the Pod. With it, the portal starts, but sign-in through that
+   provider fails until the Pod is restarted with the discovery URL reachable.
+
+5. Adjust overrides for the new image. It is distroless: it has no shell, and it
+   runs as UID 65532 instead of 1001. This affects overrides that start a shell
+   in the container, and file ownership on volumes added through
+   `developerPortal.extraVolumes`.
+
+6. Upgrade with the updated values. Until the rollout finishes, sign-ups that
+   reach a remaining 0.14.0 Pod fail.
+
+   ```sh
+   helm repo update
+   helm upgrade developer-portal-fe api7/developer-portal-fe --namespace api7 \
+     --version 0.3.0 -f values.yaml
+   ```
+
+7. Sign in through each provider with an existing account, then remove the old
+   callback URL from the identity provider.
+
+`auth.socialProviders`, which could not be set on 0.14.0, can be used again. Its
+callback URL is `<app.baseURL>/api/auth/callback/<provider>`; steps 3 and 4 do
+not apply to it.
+
 ### To 0.2.0
 
 The bundled application moves from 0.5.7 to 0.14.0, which requires `auth.secret`
