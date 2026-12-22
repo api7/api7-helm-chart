@@ -475,6 +475,25 @@ apisix:
 
 ## Upgrading
 
+### To 3.10.24
+
+The nginx binary in the gateway 3.10.13 image has the file capability `cap_net_bind_service`, so
+that the gateway can listen on ports 80 and 443 without running as root. If your
+`apisix.securityContext` drops all capabilities, add `NET_BIND_SERVICE` back before you upgrade.
+Otherwise nginx does not start and fails with `operation not permitted`:
+
+```yaml
+apisix:
+  securityContext:
+    capabilities:
+      drop:
+        - ALL
+      add:
+        - NET_BIND_SERVICE
+```
+
+The default `securityContext` is empty and needs no change.
+
 ### To 3.10.23
 
 Chart 3.10.23 no longer uses the publicly known default Admin API keys
