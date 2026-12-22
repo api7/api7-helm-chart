@@ -19,6 +19,10 @@ image:
   pullPolicy: IfNotPresent
   # -- Image tag. Empty resolves to the chart `appVersion`
   tag: ""
+  # -- Run the FIPS 140-3 build of the gateway: `-fips` is appended to the
+  # tag, so the default pulls `<appVersion>-fips`. TLS and the gateway's own
+  # cryptography then run on the AWS-LC FIPS module
+  fips: false
 
 ## The gateway runs as an AISIX Cloud data plane: it authenticates to the
 ## control plane's data-plane manager with the mTLS bundle issued from

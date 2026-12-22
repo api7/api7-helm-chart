@@ -519,6 +519,20 @@ read `config.upstream.tls.min_version` and
 `config.upstream.tls.key_exchange_groups`. An unknown group name stops the
 gateway at startup with the key named.
 
+### Run the FIPS 140-3 build
+
+```yaml
+image:
+  fips: true
+```
+
+The gateway then runs the `<tag>-fips` image, whose TLS and own cryptography
+run on the AWS-LC FIPS module. It offers only FIPS-approved key-exchange
+groups, so `x25519` in a `keyExchangeGroups` / `key_exchange_groups` list
+stops it at startup. Ids, cursors and MCP sign-ins issued by a non-FIPS
+gateway are not accepted after the switch: those ids answer 404 and MCP users
+sign in again.
+
 ### Bind a privileged port
 
 The image carries the `CAP_NET_BIND_SERVICE` file capability, so the gateway binds
