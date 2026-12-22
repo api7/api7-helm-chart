@@ -525,6 +525,20 @@ read `config.upstream.tls.min_version` and
 `config.upstream.tls.key_exchange_groups`. An unknown group name stops the
 gateway at startup with the key named.
 
+### Run the FIPS 140-3 build
+
+```yaml
+image:
+  fips: true
+```
+
+The gateway then runs the `<tag>-fips` image, whose TLS and own cryptography
+run on the AWS-LC FIPS module. It offers only FIPS-approved key-exchange
+groups, so `x25519` in a `keyExchangeGroups` / `key_exchange_groups` list
+stops it at startup. Ids, cursors and MCP sign-ins issued by a non-FIPS
+gateway are not accepted after the switch: those ids answer 404 and MCP users
+sign in again.
+
 ### Bind a privileged port
 
 The image carries the `CAP_NET_BIND_SERVICE` file capability, so the gateway binds
@@ -749,6 +763,7 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | extraVolumes | list | `[]` | Extra volumes for the gateway pod |
 | fullnameOverride | string | `""` | Override the fully qualified resource name prefix |
 | global.imagePullSecrets | list | `[]` | Image pull secrets applied to every pod created by this chart |
+| image.fips | bool | `false` | Run the FIPS 140-3 build of the gateway: `-fips` is appended to the tag, so the default pulls `<appVersion>-fips`. TLS and the gateway's own cryptography then run on the AWS-LC FIPS module |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy |
 | image.repository | string | `"docker.io/api7/aisix"` | Gateway image repository |
 | image.tag | string | `""` | Image tag. Empty resolves to the chart `appVersion` |
