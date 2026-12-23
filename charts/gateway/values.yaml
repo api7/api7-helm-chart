@@ -132,7 +132,7 @@ apisix:
 
   image:
     # -- API7 Gateway image repository
-    repository: api7/api-gateway
+    repository: api7/api7-ee-3-gateway
     # -- API7 Gateway image pull policy
     pullPolicy: Always
     # -- API7 Gateway image tag
