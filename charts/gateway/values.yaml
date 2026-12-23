@@ -172,9 +172,12 @@ apisix:
     # fsGroup: 2000
   # -- Set the securityContext for API7 Gateway container
   securityContext: {}
+    # NET_BIND_SERVICE is a file capability of the image's nginx binary: without it, nginx cannot start.
     # capabilities:
     #   drop:
     #   - ALL
+    #   add:
+    #   - NET_BIND_SERVICE
     # readOnlyRootFilesystem: true
     # runAsNonRoot: true
     # runAsUser: 1000
