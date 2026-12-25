@@ -61,8 +61,6 @@ data:
       invitation_limit_per_hour: {{ dig "smtp" "invitationLimitPerHour" 50 .Values.api | int }}
     audit:
       retention_days: {{ dig "audit" "retentionDays" 730 .Values.api | int }}
-    organization:
-      require_invite_code: {{ dig "organization" "requireInviteCode" false .Values.api }}
     domain_verification:
       dns_server: {{ dig "domainVerification" "dnsServer" "" .Values.api | quote }}
     i18n:
@@ -85,16 +83,6 @@ data:
     {{- with $ssrf.allowedHosts }}{{ $_ := set $ssrfSet "allowed_hosts" . }}{{ end }}
     {{- $outbound := dict }}
     {{- if $ssrfSet }}{{ $_ := set $outbound "ssrf_protection" $ssrfSet }}{{ end }}
-    {{- /* The per-site switches ssrf_protection replaced. A release that still
-           carries one (--reuse-values from chart 1.5.0 carries two as false)
-           renders it, so cp-api warns that it is ignored. */}}
-    {{- range $key, $v := dict
-          "notify_allow_private_urls" .Values.api.notifyAllowPrivateURLs
-          "playground_allow_private_ips" .Values.api.playgroundAllowPrivateIPs
-          "mcp_spec_allow_private_urls" .Values.api.mcpSpecAllowPrivateURLs
-          "guardrail_test_connection_allow_insecure" .Values.api.guardrailTestConnectionAllowInsecure }}
-    {{- if not (kindIs "invalid" $v) }}{{ $_ := set $outbound $key $v }}{{ end }}
-    {{- end }}
     {{- if $outbound }}
     outbound: {{ $outbound | toJson }}
     {{- end }}

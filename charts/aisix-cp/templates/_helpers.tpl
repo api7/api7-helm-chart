@@ -178,22 +178,72 @@ The CA bundle's volumeMount and volume, for the cp-api and dp-manager pods.
 {{- end }}
 
 {{/*
-Validated secrets.retiredMasterKeys as a list of dicts:
-id (the MasterKeyID), envSuffix (the id as a RETIRED_* env-var suffix —
-":" becomes "_", which the binaries translate back) and secretKey (the key
-in the chart Secret).
+The Secret and key holding the current master key: secrets.existingSecret
+when set, else the chart's own Secret.
+*/}}
+{{- define "aisix-cp.masterKeySecretName" -}}
+{{- .Values.secrets.existingSecret | default (include "aisix-cp.secretName" .) }}
+{{- end }}
+
+{{- define "aisix-cp.masterKeySecretKey" -}}
+{{- if .Values.secrets.existingSecret }}
+{{- .Values.secrets.existingSecretKey | default "master-key" }}
+{{- else }}
+{{- "master-key" }}
+{{- end }}
+{{- end }}
+
+{{/*
+Validated retired master keys as a list of dicts: id (the MasterKeyID),
+envSuffix (the id as a RETIRED_* env-var suffix — ":" becomes "_", which the
+binaries translate back), secretKey (the key in the Secret the pods read)
+and value (the inline key, rendered into the chart Secret; empty with
+secrets.existingSecret, whose secrets.existingSecretRetiredKeys name keys in
+that Secret instead).
 */}}
 {{- define "aisix-cp.retiredMasterKeys" -}}
+{{- $existing := .Values.secrets.existingSecret }}
+{{- if and $existing .Values.secrets.retiredMasterKeys }}
+{{- fail "secrets.retiredMasterKeys cannot be combined with secrets.existingSecret: put the retired keys in that Secret and map their ids to its keys in secrets.existingSecretRetiredKeys" }}
+{{- end }}
+{{- if and (not $existing) .Values.secrets.existingSecretRetiredKeys }}
+{{- fail "secrets.existingSecretRetiredKeys needs secrets.existingSecret: set secrets.existingSecret to the Secret that holds these keys, or put the base64 keys themselves in secrets.retiredMasterKeys" }}
+{{- end }}
+{{- $field := ternary "existingSecretRetiredKeys" "retiredMasterKeys" (not (empty $existing)) }}
 {{- $out := list }}
-{{- range $id, $value := .Values.secrets.retiredMasterKeys }}
+{{- $currentID := .Values.secrets.masterKeyID | default "env:default" | toString }}
+{{- range $id, $value := (get .Values.secrets $field | default dict) }}
 {{- if not (regexMatch "^[a-z0-9:-]+$" $id) }}
-{{- fail (printf "secrets.retiredMasterKeys: %q is not a master key id — ids use lowercase letters, digits, \":\" and \"-\" (e.g. env:2026-q1)" $id) }}
+{{- fail (printf "secrets.%s: %q is not a master key id — ids use lowercase letters, digits, \":\" and \"-\" (e.g. env:2026-q1)" $field $id) }}
 {{- end }}
 {{- if not $value }}
+{{- if $existing }}
+{{- fail (printf "secrets.existingSecretRetiredKeys.%s is empty: set the key in %s that holds the base64 key it used, or remove the entry" $id $existing) }}
+{{- else }}
 {{- fail (printf "secrets.retiredMasterKeys.%s is empty: set the base64 key it used, or remove the entry" $id) }}
 {{- end }}
+{{- end }}
 {{- $suffix := replace ":" "_" $id }}
-{{- $out = append $out (dict "id" $id "envSuffix" $suffix "secretKey" (printf "retired-master-key-%s" $suffix)) }}
+{{- if eq $id $currentID }}
+{{- /* The binaries refuse to start on this, unless the component's
+       extraEnvVars take the current id or this entry from elsewhere. */}}
+{{- range $prefix, $extra := dict "AISIX_CLOUD" $.Values.api.extraEnvVars "AISIX_DPMGR" $.Values.dpm.extraEnvVars }}
+{{- $overridden := false }}
+{{- range $extra }}
+{{- if has .name (list (printf "%s_MASTER_KEY_ID" $prefix) (printf "%s_CONFIG_FILE" $prefix) (printf "%s_MASTER_KEY_RETIRED_%s" $prefix $suffix)) }}
+{{- $overridden = true }}
+{{- end }}
+{{- end }}
+{{- if not $overridden }}
+{{- fail (printf "secrets.%s.%s has the same id as the current master key (secrets.masterKeyID), and an id cannot be both current and retired: if the entry holds the same key as the current one, remove it; if it holds a different key, keep it and set secrets.masterKeyID to the current key's own id" $field $id) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if $existing }}
+{{- $out = append $out (dict "id" $id "envSuffix" $suffix "secretKey" $value "value" "") }}
+{{- else }}
+{{- $out = append $out (dict "id" $id "envSuffix" $suffix "secretKey" (printf "retired-master-key-%s" $suffix) "value" $value) }}
+{{- end }}
 {{- end }}
 {{- toJson $out }}
 {{- end }}
@@ -271,6 +321,29 @@ ServiceAccount name.
 {{/*
 Image pull secrets from global config.
 */}}
+{{/*
+The tag suffix of the cp-api and dp-manager images: "-fips" selects their
+FIPS 140-3 builds. dig, for an upgrade with --reuse-values.
+*/}}
+{{- define "aisix-cp.imageVariant" -}}
+{{- if dig "fips" false .Values.global }}-fips{{ end }}
+{{- end }}
+
+{{/*
+An image reference from (dict "image" <repository/tag values> "root" $): the
+variant goes after the tag and before a pinned "@sha256:..." digest, which
+with global.fips must be the -fips image's digest.
+*/}}
+{{- define "aisix-cp.image" -}}
+{{- $tag := toString (.image.tag | default .root.Chart.AppVersion) -}}
+{{- $digest := "" -}}
+{{- if contains "@" $tag -}}
+{{- $digest = printf "@%s" (index (splitList "@" $tag) 1) -}}
+{{- $tag = index (splitList "@" $tag) 0 -}}
+{{- end -}}
+{{ .image.repository }}:{{ $tag }}{{ include "aisix-cp.imageVariant" .root }}{{ $digest }}
+{{- end }}
+
 {{- define "aisix-cp.imagePullSecrets" -}}
 {{- with .Values.global.imagePullSecrets }}
 imagePullSecrets:
@@ -286,6 +359,11 @@ Reuses the same PG image shipped by the chart so no extra pull is needed.
 - name: wait-for-pg
   image: "{{ .Values.postgresql.image.registry }}/{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"
   imagePullPolicy: IfNotPresent
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
   env:
     - name: PGPASSWORD
       valueFrom:

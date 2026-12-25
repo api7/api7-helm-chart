@@ -20,6 +20,10 @@ spec:
         # this chart renders changes: both are read at boot only. A Secret
         # supplied by name (existingSecret) or rendered by the PostgreSQL
         # subchart is not hashed — restart the Deployment after editing it.
+        # The master key is the exception: never edit the bytes under the key
+        # name in use. Rotate it in two `helm upgrade`s as the secrets section
+        # of values.yaml describes (first add the new key as retired, then make
+        # it current); each changes a key reference and rolls api and dpm.
         checksum/config: {{ include (print $.Template.BasePath "/dpm-configmap.yaml") . | sha256sum }}
         checksum/secret: {{ include "aisix-cp.secretChecksum" . }}
     spec:
@@ -35,7 +39,7 @@ spec:
       {{- end }}
       containers:
         - name: dpm
-          image: "{{ .Values.dpm.image.repository }}:{{ .Values.dpm.image.tag | default .Chart.AppVersion }}"
+          image: "{{ include "aisix-cp.image" (dict "image" .Values.dpm.image "root" $) }}"
           imagePullPolicy: {{ .Values.dpm.image.pullPolicy }}
           {{- with .Values.dpm.securityContext }}
           securityContext:
@@ -154,13 +158,13 @@ spec:
 - name: AISIX_DPMGR_MASTER_KEY
   valueFrom:
     secretKeyRef:
-      name: {{ include "aisix-cp.secretName" . }}
-      key: master-key
+      name: {{ include "aisix-cp.masterKeySecretName" . }}
+      key: {{ include "aisix-cp.masterKeySecretKey" . }}
 {{- range (include "aisix-cp.retiredMasterKeys" . | fromJsonArray) }}
 - name: AISIX_DPMGR_MASTER_KEY_RETIRED_{{ .envSuffix }}
   valueFrom:
     secretKeyRef:
-      name: {{ include "aisix-cp.secretName" $ }}
+      name: {{ include "aisix-cp.masterKeySecretName" $ }}
       key: {{ .secretKey }}
 {{- end }}
 {{- /* Kept for extraEnvVars that reference $(PGPASSWORD). */}}

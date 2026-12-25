@@ -41,7 +41,7 @@ to gateway hosts.
 
   | Value | Generate with |
   | --- | --- |
-  | `secrets.masterKey` | `openssl rand -base64 32` |
+  | `secrets.masterKey`, unless [`secrets.existingSecret`](#master-key-from-an-existing-secret) supplies it | `openssl rand -base64 32` |
 
   The database credentials depend on which database you use. With the bundled
   PostgreSQL — `postgresql.builtin: true`, the default — set both of these,
@@ -231,6 +231,37 @@ kubectl -n aisix delete secret aisix-cp-secrets
 The full list of values is in the [Parameters](#parameters) table below. Put
 these in your values file and pass it with `-f`.
 
+### Master key from an existing Secret
+
+To keep the master key out of the values file, put it in a Secret you manage
+and name that Secret:
+
+```sh
+kubectl -n aisix create secret generic aisix-master-key \
+  --from-literal=master-key="$(openssl rand -base64 32)"
+```
+
+```yaml
+secrets:
+  existingSecret: aisix-master-key     # key: master-key
+```
+
+The chart then renders no master key of its own. Keys left by earlier rotations
+go in the same Secret and are named in `secrets.existingSecretRetiredKeys`,
+which replaces `secrets.retiredMasterKeys` in this mode. An install that already
+has data must keep its current key: put that key in the Secret, not a new one.
+The rotation steps are in the [Parameters](#parameters) table.
+
+### FIPS 140-3 images
+
+```yaml
+global:
+  fips: true
+```
+
+`cp-api` and `dp-manager` then run their `-fips` images. Gateways are switched
+separately, with `image.fips` in the [`aisix`](../aisix/README.md) chart.
+
 ### External PostgreSQL
 
 The bundled PostgreSQL is a single instance and is not a production database.
@@ -262,7 +293,8 @@ One of the two is required — with neither, the render fails.
 The external database must be reachable before the control plane starts — only
 the bundled mode gets a wait-for-database init container. The two
 `postgresql.auth.*` passwords are not read in this mode, and the placeholder
-rejection is skipped with them, but `secrets.masterKey` is still required.
+rejection is skipped with them, but the master key is still required, from
+`secrets.masterKey` or `secrets.existingSecret`.
 
 When the database's certificate is issued by a private CA, as with most managed
 databases, put the PEM CA bundle in a Secret and point

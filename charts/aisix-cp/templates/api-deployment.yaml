@@ -20,6 +20,10 @@ spec:
         # this chart renders changes: both are read at boot only. A Secret
         # supplied by name (existingSecret) or rendered by the PostgreSQL
         # subchart is not hashed — restart the Deployment after editing it.
+        # The master key is the exception: never edit the bytes under the key
+        # name in use. Rotate it in two `helm upgrade`s as the secrets section
+        # of values.yaml describes (first add the new key as retired, then make
+        # it current); each changes a key reference and rolls api and dpm.
         checksum/config: {{ include (print $.Template.BasePath "/api-configmap.yaml") . | sha256sum }}
         checksum/secret: {{ include "aisix-cp.secretChecksum" . }}
     spec:
@@ -35,7 +39,7 @@ spec:
       {{- end }}
       containers:
         - name: api
-          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag | default .Chart.AppVersion }}"
+          image: "{{ include "aisix-cp.image" (dict "image" .Values.api.image "root" $) }}"
           imagePullPolicy: {{ .Values.api.image.pullPolicy }}
           {{- with .Values.api.securityContext }}
           securityContext:
@@ -154,8 +158,8 @@ spec:
 - name: AISIX_CLOUD_MASTER_KEY
   valueFrom:
     secretKeyRef:
-      name: {{ include "aisix-cp.secretName" . }}
-      key: master-key
+      name: {{ include "aisix-cp.masterKeySecretName" . }}
+      key: {{ include "aisix-cp.masterKeySecretKey" . }}
 {{- $smtp := .Values.api.smtp | default dict }}
 {{- if or $smtp.existingSecret $smtp.password }}
 - name: AISIX_CLOUD_SMTP_PASSWORD
@@ -207,7 +211,7 @@ spec:
 - name: AISIX_CLOUD_MASTER_KEY_RETIRED_{{ .envSuffix }}
   valueFrom:
     secretKeyRef:
-      name: {{ include "aisix-cp.secretName" $ }}
+      name: {{ include "aisix-cp.masterKeySecretName" $ }}
       key: {{ .secretKey }}
 {{- end }}
 {{- /* Kept for extraEnvVars written against the pre-config-file

@@ -5,6 +5,14 @@ global:
   storageClass: ""
   # -- Image pull secrets applied to every pod created by this chart
   imagePullSecrets: []
+  # -- Run the FIPS 140-3 builds of cp-api and dp-manager: their image tags
+  # get a "-fips" suffix (for example dev-fips). When api.dpImage is empty
+  # the console's Docker and Compose install snippets then also name the
+  # gateway's -fips image; its Helm snippet keeps the gateway chart's own
+  # tag and sets image.fips=true, which needs a gateway chart that has it.
+  # A tag pinned with "@sha256:..." gets the suffix before the digest, which
+  # must then be the -fips image's
+  fips: false
 
 ## @section cp-api
 ##
@@ -182,7 +190,8 @@ api:
   # -- Gateway image the console hands out in the install snippets it
   # generates for a new data plane. Empty uses cp-api's own default: the
   # gateway of the same release, docker.io/api7/aisix:<cp-api version>, or
-  # ghcr.io/api7/aisix:dev on a build that is not a release. The Helm
+  # ghcr.io/api7/aisix:dev on a build that is not a release, each with a
+  # "-fips" suffix when global.fips is set. The Helm
   # snippet takes only its repository; the gateway chart's appVersion
   # picks the tag
   dpImage: ""
@@ -191,8 +200,9 @@ api:
   # their own (accounts come from invitations), organizations cannot be
   # created, billing is off, and cp-api's outbound calls may reach private
   # addresses unless api.outbound.ssrfProtection says otherwise. `saas` is the
-  # multi-tenant hosted service — open sign-up, organization creation and
-  # billing — and requires twoDSN.enabled, which `on-premises` refuses
+  # multi-tenant hosted service — open sign-up, organization creation and,
+  # with api.billing.provider set, billing — and requires twoDSN.enabled,
+  # which `on-premises` refuses
   deploymentMode: "on-premises"
   outbound:
     # SSRF protection for cp-api's own outbound calls to operator- or
@@ -271,7 +281,7 @@ api:
   bootstrapAdmin:
     # -- Email of the first administrator
     email: "admin@example.com"
-    # -- Initial password (12 to 128 characters), stored in the chart's
+    # -- Initial password (14 to 128 characters), stored in the chart's
     # Secret. Ignored when existingSecret is set. Empty generates one (see
     # above)
     password: ""
@@ -284,12 +294,14 @@ api:
   ## Billing — AISIX Cloud only. AISIX Enterprise (`api.deploymentMode:
   ## on-premises`) has
   ## no billing: cp-api refuses to start with a provider other than `mock`
-  ## or with usagePush on. Every value
-  ## here is left out of cp-api's config file while it is empty.
+  ## or with usagePush on. AISIX Cloud has billing only with a provider set.
+  ## Every value here is left out of cp-api's config file while it is empty.
   # @ignored
   billing:
     # -- Billing provider: `stripe`, or `mock` for a provider that accepts
-    # every change without charging. Empty turns billing off
+    # every change without charging. Empty turns billing off: the console
+    # does not show it and /api/billing/* is absent. So does any other value, or
+    # `stripe` without stripeSecretKey, with an error in cp-api's log
     provider: ""
     # -- Push metered usage to the Lago endpoint below
     usagePush: false
@@ -315,17 +327,6 @@ api:
       stripeSecretKey: "stripe-secret-key"
       stripeWebhookSecret: "stripe-webhook-secret"
       lagoAPIKey: "lago-api-key"
-
-  ## Self-service organization creation — AISIX Cloud only. AISIX Enterprise
-  ## bootstraps one `Default` organization and does not allow creating more.
-  # @ignored
-  organization:
-    # -- Require a one-time invite code for every new organization, including
-    # a second one by an existing owner. An operator issues codes inside the
-    # cp-api pod: `kubectl exec deploy/<release>-aisix-cp-api -- cp-api
-    # invite-code create --note <who it is for>` (also `list`, `revoke`).
-    # By default, anyone with a verified account can create organizations.
-    requireInviteCode: false
 
   ## Organization domain verification — AISIX Cloud only. An organization owner
   ## proves the organization controls a domain by publishing a DNS TXT
@@ -487,6 +488,19 @@ dpm:
   # existing deployments: the chart then drops its own entry for that name.
   # New installs set the value in this file instead.
   extraEnvVars: []
+  # TLS on the mTLS port gateways dial. Both empty keep the defaults:
+  # TLS 1.2 and up, with the Go runtime's key exchange groups.
+  tls:
+    # -- Lowest TLS version gateways may connect with: "TLSv1.2" or
+    # "TLSv1.3". Empty keeps TLSv1.2
+    minVersion: ""
+    # -- Key exchange groups gateways may use, by IANA name
+    # (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM1024,
+    # x25519, secp256r1, secp384r1, secp521r1), most preferred first. A
+    # gateway that supports none of them cannot connect: by default the
+    # AISIX gateway offers X25519MLKEM768, x25519, secp256r1 and secp384r1.
+    # Empty keeps the defaults
+    keyExchangeGroups: []
 
 ## @section dashboard
 ##
@@ -521,19 +535,45 @@ secrets:
   # -- REQUIRED. Base64-encoded 32-byte AES-256 key that envelope-encrypts the
   # stored upstream provider credentials. Generate with
   # `openssl rand -base64 32`. It is the only thing that can decrypt what was
-  # stored under it, so a lost key means re-entering every provider key
+  # stored under it, so a lost key means re-entering every provider key.
+  # Stored in the chart's Secret. Ignored when existingSecret is set
   masterKey: "CHANGE_ME_GENERATE_WITH_openssl_rand_-base64_32"
   # -- Identifier recorded alongside every value encrypted with the current
   # master key, so a future key rotation can tell the generations apart
   masterKeyID: "env:default"
   # -- Decrypt-only master keys left by earlier master-key rotations, as
   # `<masterKeyID>: <base64 key>` — the id the key was recorded under
-  # (lowercase letters, digits, ":" and "-") and the key itself. Rotate by
-  # moving the current masterKey / masterKeyID here and setting new ones.
+  # (lowercase letters, digits, ":" and "-") and the key itself.
   # Keep every entry configured and backed up: nothing moves stored values
   # to the new key, and removing an entry makes every value still
-  # encrypted under it unreadable
+  # encrypted under it unreadable. Cannot be combined with existingSecret.
+  # Rotate in two upgrades, so the pods of each rollout can read what the
+  # others write: (1) add `<new id>: <new key>` here and let the rollout
+  # finish; (2) set masterKey / masterKeyID to the new key and id, remove
+  # `<new id>` from here (an id cannot be both current and retired) and add
+  # `<old id>: <old key>`
   retiredMasterKeys: {}
+  # -- Name of an existing Secret, in the release namespace, holding the
+  # master keys instead of masterKey and retiredMasterKeys above. The chart
+  # then renders no master key of its own and does not watch this Secret.
+  # Rotate in two upgrades, so the pods of each rollout can read what the
+  # others write: (1) add the new key to the Secret under a NEW key name,
+  # register it as existingSecretRetiredKeys.<new id>: <new key name>, leave
+  # existingSecretKey and masterKeyID unchanged and let the rollout finish;
+  # (2) set existingSecretKey to the new key name and masterKeyID to the new
+  # id, remove <new id> from existingSecretRetiredKeys (an id cannot be both
+  # current and retired) and add <old id>: <old key name>. Each changed key
+  # reference rolls the api and dpm Deployments. Keep every retired entry,
+  # and never overwrite the bytes under a key name in use: every pod that
+  # starts would read the new key under the old id
+  existingSecret: ""
+  # -- Key inside existingSecret holding the current base64 master key
+  existingSecretKey: "master-key"
+  # -- With existingSecret, the decrypt-only master keys left by earlier
+  # rotations, as `<masterKeyID>: <key inside existingSecret holding that
+  # base64 key>`. The existingSecret counterpart of retiredMasterKeys, with
+  # the same id rule. Cannot be set without existingSecret
+  existingSecretRetiredKeys: {}
 
 ## @section PostgreSQL
 ##
@@ -565,9 +605,9 @@ postgresql:
   # -- Override the generated name of the PostgreSQL resources
   fullnameOverride: ""
   ## Also used by the wait-for-pg init container on the api and dpm pods, which
-  ## carries no securityContext of its own: since the chart supplies no
-  ## runAsUser, `runAsNonRoot: true` is checked against THIS image's USER, and a
-  ## replacement that runs as root (or names its user) is refused at admission.
+  ## sets no runAsUser: `runAsNonRoot: true` is therefore checked against THIS
+  ## image's USER, and a replacement that runs as root (or names its user) is
+  ## refused at admission.
   image:
     # -- PostgreSQL image registry
     registry: docker.io
