@@ -199,14 +199,16 @@ kubectl rollout restart deploy/<release>-aisix -n <namespace>
 
 The gateway signs the id of every file, batch, fine-tuning job and video it
 hands out, so that only the API key that created the object, or another key of
-its team, can use it. The same secret seals the reasoning state it carries
+its team, can use it. The same secret seals the response ids `/v1/responses`
+returns, with the same effect, and the reasoning state the gateway carries
 across protocol conversion on `/v1/responses` and `/v1/messages`. In
 standalone mode the signing secret is yours to supply: at least 32 bytes, the
 same on every replica, kept in a Secret and named under `configSecrets`.
 Without it `/v1/files`, `/v1/batches`, `/v1/fine_tuning/jobs` and `/v1/videos`
-answer 503 `id_signing_key_unavailable`, and that reasoning state is not
-carried; nothing else is affected. Replacing the secret invalidates every id
-handed out under the old one.
+answer 503 `id_signing_key_unavailable`, that reasoning state is not carried,
+and response ids are the provider's own and work for any key; nothing else is
+affected. Replacing the secret invalidates every id handed out under the old
+one, response ids included.
 
 ```sh
 kubectl -n aisix create secret generic aisix-id-signing-key \
@@ -535,9 +537,10 @@ image:
 The gateway then runs the `<tag>-fips` image, whose TLS and own cryptography
 run on the AWS-LC FIPS module. It offers only FIPS-approved key-exchange
 groups, so `x25519` in a `keyExchangeGroups` / `key_exchange_groups` list
-stops it at startup. Ids, cursors and MCP sign-ins issued by a non-FIPS
-gateway are not accepted after the switch: those ids answer 404 and MCP users
-sign in again.
+stops it at startup. Ids, cursors and MCP sign-ins issued by a gateway earlier
+than 1.15.0 are not accepted after the switch: those ids answer 404 and MCP
+users sign in again. Those issued by a default gateway of 1.15.0 or later keep
+working.
 
 ### Bind a privileged port
 
@@ -710,7 +713,7 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | config.observability.service_name | string | `"aisix"` | Service name reported in telemetry |
 | config.outbound.ssrf_protection.allowed_hosts | list | `[]` | Hosts such a request may reach although they resolve to a non-public address, as `host` or `host:port` (IPv6 with a port as `[addr]:port`). Behind a fake-ip DNS that maps public names into 198.18.0.0/15, list those hosts here |
 | config.outbound.ssrf_protection.enabled | bool | `true` | Only reach publicly routable addresses on a request to a URL the operator did not choose: a URL an API caller supplied (the media download), or an OAuth endpoint or document an MCP server's metadata names on another scheme, host or port than the server's `url`. false turns the check off and ignores `allowed_hosts` |
-| config.proxy.expose_debug_headers | bool | `false` | Send the debug response headers on `/v1/chat/completions`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses` and Gemini `generateContent` / `streamGenerateContent`: `x-aisix-call-id`, `x-aisix-served-by`, `x-aisix-route` and, where the response cache applies (chat completions and Gemini), `x-aisix-cache*`. Off by default because they reveal which model behind a model group answered |
+| config.proxy.expose_debug_headers | bool | `false` | Send the debug response headers on `/v1/chat/completions`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses`, `/v1/responses/input_tokens` and the Gemini endpoints: `x-aisix-call-id`, `x-aisix-served-by`, `x-aisix-route` and, where the response cache applies (chat completions and Gemini), `x-aisix-cache*`. Off by default because they reveal which model behind a model group answered |
 | config.proxy.real_ip.header | string | `"x-forwarded-for"` | Header carrying the client IP |
 | config.proxy.real_ip.recursive | bool | `false` | Walk the header right to left past every trusted proxy |
 | config.proxy.real_ip.trusted_proxies | list | `[]` | CIDRs (or bare IPs) of proxies trusted to set the client-IP header. A peer in this list may also open the connection with a PROXY protocol v1/v2 header (an L4 load balancer that rewrites the source address); the header's source address then stands in for the TCP peer, including for the client-IP header trust check. Detection is automatic on every proxy listener; a header from any other peer closes the connection |
@@ -722,7 +725,7 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | config.ratelimit.concurrency_ttl_secs | int | `300` | Seconds a concurrency-limit slot is held at most |
 | config.ratelimit.redis | object | `nil` | Extra settings for the shared rate-limit Redis selected by `rateLimit.backend: redis`, e.g. `{timeout_secs: 2}` or `{mode: cluster, nodes: [...]}`. Same keys as `cache.redis`; the URL comes from `rateLimit.redis`, `username` and `password` go through `configSecrets` |
 | config.shutdown.min_drain_secs | int | `30` | Seconds the gateway keeps accepting after SIGTERM while `/readyz` reports 503. `terminationGracePeriodSeconds` must cover it |
-| config.upstream.bedrock.mantle_endpoint | string | `nil` | Bedrock Mantle base URL where `/v1/messages/count_tokens` for a Claude model is counted when bedrock-runtime's CountTokens refuses that model. Null derives the public regional host `https://bedrock-mantle.{region}.api.aws` from the provider key's region; set it for a VPC endpoint or GovCloud |
+| config.upstream.bedrock.mantle_endpoint | string | `nil` | Bedrock Mantle base URL where a token count for a Claude model is asked when bedrock-runtime's CountTokens refuses that model. Null derives the public regional host `https://bedrock-mantle.{region}.api.aws` from the provider key's region; set it for a VPC endpoint or GovCloud |
 | config.upstream.connect_timeout_ms | int | `5000` | Connect timeout in milliseconds |
 | config.upstream.media_fetch.enabled | bool | `true` | Download a chat request's media URL when the target upstream cannot read it (Bedrock, Claude on Vertex AI, http:// toward Anthropic or Gemini) and send the bytes inline. false refuses such parts with a 400 |
 | config.upstream.media_fetch.max_bytes | int | `52428800` | Largest download accepted per media URL, in bytes |
@@ -741,7 +744,7 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | config.upstream.tls.min_version | string | `nil` | The lowest TLS version for every outbound TLS connection (providers, MCP, Redis, etcd, the control plane, AWS SDK): `TLSv1.2` or `TLSv1.3`. Null leaves the gateway default (TLS 1.2 and 1.3) |
 | config.upstream.tls.post_quantum_key_exchange | bool | `true` | Enable hybrid post-quantum key exchange (X25519MLKEM768) on supported outbound HTTP, WebSocket, and MCP TLS 1.3 handshakes. Set false to restrict them to classical groups (X25519, secp256r1, secp384r1). Does not affect AWS SDK (Bedrock/S3) or Redis TLS stacks |
 | config.upstream.tls.verify | bool | `true` | Verify upstream certificates. false accepts any certificate — test use only |
-| configSecrets | object | `{}` | Configuration keys that hold a credential, each read from a Secret you supply and handed to the gateway as an environment variable (which overrides the config file), never written to the ConfigMap. Keyed by the configuration path: `cache.redis.url`, `cache.redis.username`, `cache.redis.password`, `ratelimit.redis.username`, `ratelimit.redis.password` or `id_signing_key` (the secret standalone mode signs file, batch, fine-tuning job and video ids with). For example `{cache.redis.password: {secretName: redis-auth, key: password}}` |
+| configSecrets | object | `{}` | Configuration keys that hold a credential, each read from a Secret you supply and handed to the gateway as an environment variable (which overrides the config file), never written to the ConfigMap. Keyed by the configuration path: `cache.redis.url`, `cache.redis.username`, `cache.redis.password`, `ratelimit.redis.username`, `ratelimit.redis.password` or `id_signing_key` (the secret standalone mode signs file, batch, fine-tuning job, video and response ids with). For example `{cache.redis.password: {secretName: redis-auth, key: password}}` |
 | containerPorts.admin | int | `3001` | Port the Admin API listener binds inside the container. Bound only when `admin.enabled` is true |
 | containerPorts.metrics | int | `9090` | Port the Prometheus metrics listener binds inside the container |
 | containerPorts.proxy | int | `3000` | Port the proxy listener binds inside the container. Nothing binds it when `listeners` is set — that list then carries every proxy port, and the gateway keeps requiring this address only to ignore it. The image carries the `CAP_NET_BIND_SERVICE` file capability, so a privileged port works without running as root — see `securityContext` below |
@@ -763,7 +766,7 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | extraVolumes | list | `[]` | Extra volumes for the gateway pod |
 | fullnameOverride | string | `""` | Override the fully qualified resource name prefix |
 | global.imagePullSecrets | list | `[]` | Image pull secrets applied to every pod created by this chart |
-| image.fips | bool | `false` | Run the FIPS 140-3 build of the gateway: `-fips` is appended to the tag, so the default pulls `<appVersion>-fips`. TLS and the gateway's own cryptography then run on the AWS-LC FIPS module |
+| image.fips | bool | `false` | Run the FIPS 140-3 build of the gateway: `-fips` is appended to the tag, so the default pulls `<appVersion>-fips`. TLS and the gateway's own cryptography then run on the AWS-LC FIPS module. A tag pinned with `@sha256:...` gets the suffix before the digest, which must then be the `-fips` image's |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy |
 | image.repository | string | `"docker.io/api7/aisix"` | Gateway image repository |
 | image.tag | string | `""` | Image tag. Empty resolves to the chart `appVersion` |

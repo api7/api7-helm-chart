@@ -567,3 +567,14 @@ Reject value combinations that render successfully but cannot run.
 {{- $ports = append $ports (int $listener.containerPort) }}
 {{- end }}
 {{- end }}
+
+{{/*
+The gateway image. image.fips puts "-fips" after the tag and before a pinned
+"@sha256:..." digest, which must then be the -fips image's digest.
+*/}}
+{{- define "aisix.image" -}}
+{{- $parts := splitList "@" (toString (.Values.image.tag | default .Chart.AppVersion)) -}}
+{{- $digest := "" -}}
+{{- if gt (len $parts) 1 }}{{ $digest = printf "@%s" (index $parts 1) }}{{ end -}}
+{{ .Values.image.repository }}:{{ index $parts 0 }}{{ if .Values.image.fips }}-fips{{ end }}{{ $digest }}
+{{- end }}

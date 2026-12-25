@@ -193,14 +193,16 @@ kubectl rollout restart deploy/<release>-aisix -n <namespace>
 
 The gateway signs the id of every file, batch, fine-tuning job and video it
 hands out, so that only the API key that created the object, or another key of
-its team, can use it. The same secret seals the reasoning state it carries
+its team, can use it. The same secret seals the response ids `/v1/responses`
+returns, with the same effect, and the reasoning state the gateway carries
 across protocol conversion on `/v1/responses` and `/v1/messages`. In
 standalone mode the signing secret is yours to supply: at least 32 bytes, the
 same on every replica, kept in a Secret and named under `configSecrets`.
 Without it `/v1/files`, `/v1/batches`, `/v1/fine_tuning/jobs` and `/v1/videos`
-answer 503 `id_signing_key_unavailable`, and that reasoning state is not
-carried; nothing else is affected. Replacing the secret invalidates every id
-handed out under the old one.
+answer 503 `id_signing_key_unavailable`, that reasoning state is not carried,
+and response ids are the provider's own and work for any key; nothing else is
+affected. Replacing the secret invalidates every id handed out under the old
+one, response ids included.
 
 ```sh
 kubectl -n aisix create secret generic aisix-id-signing-key \
@@ -529,9 +531,10 @@ image:
 The gateway then runs the `<tag>-fips` image, whose TLS and own cryptography
 run on the AWS-LC FIPS module. It offers only FIPS-approved key-exchange
 groups, so `x25519` in a `keyExchangeGroups` / `key_exchange_groups` list
-stops it at startup. Ids, cursors and MCP sign-ins issued by a non-FIPS
-gateway are not accepted after the switch: those ids answer 404 and MCP users
-sign in again.
+stops it at startup. Ids, cursors and MCP sign-ins issued by a gateway earlier
+than 1.15.0 are not accepted after the switch: those ids answer 404 and MCP
+users sign in again. Those issued by a default gateway of 1.15.0 or later keep
+working.
 
 ### Bind a privileged port
 

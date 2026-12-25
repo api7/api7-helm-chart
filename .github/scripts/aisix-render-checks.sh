@@ -191,5 +191,30 @@ check "listener tls.postQuantumKeyExchange renders post_quantum_key_exchange in 
   query 'cfg["proxy"]["listeners"][0]["tls"]["post_quantum_key_exchange"] is False' -f "$chart/ci/listeners-values.yaml" --set 'listeners[0].tls.postQuantumKeyExchange=false'
 check "listener tls.postQuantumKeyExchange=null omits post_quantum_key_exchange" \
   query '"post_quantum_key_exchange" not in cfg["proxy"]["listeners"][0]["tls"]' -f "$chart/ci/listeners-values.yaml" -f <(printf 'listeners:\n  - name: https\n    containerPort: 3443\n    servicePort: 443\n    tls:\n      secretName: aisix-ci-proxy-tls\n      postQuantumKeyExchange: null\n')
+check "listener tls.minVersion and keyExchangeGroups render the handshake policy in proxy.listeners" \
+  query 'cfg["proxy"]["listeners"][0]["tls"]["min_version"] == "TLSv1.3" and cfg["proxy"]["listeners"][0]["tls"]["key_exchange_groups"] == ["X25519MLKEM768", "secp384r1"]' \
+  -f "$chart/ci/listeners-values.yaml" --set 'listeners[0].tls.minVersion=TLSv1.3' --set 'listeners[0].tls.keyExchangeGroups={X25519MLKEM768,secp384r1}'
+check "admin.tls.minVersion and keyExchangeGroups render the handshake policy in admin.tls" \
+  query 'cfg["admin"]["tls"]["min_version"] == "TLSv1.3" and cfg["admin"]["tls"]["key_exchange_groups"] == ["X25519MLKEM768"]' \
+  "${admin_tls[@]}" --set admin.tls.minVersion=TLSv1.3 --set 'admin.tls.keyExchangeGroups={X25519MLKEM768}'
+check "config.upstream.tls handshake policy lands in upstream.tls" \
+  query 'cfg["upstream"]["tls"]["min_version"] == "TLSv1.3" and cfg["upstream"]["tls"]["key_exchange_groups"] == ["X25519MLKEM768", "secp384r1"]' \
+  -f "$chart/ci/config-values.yaml"
+check "an unset handshake policy renders no key on any TLS block" \
+  query 'not any(k in t for t in (cfg["proxy"]["listeners"][0]["tls"], cfg["admin"]["tls"], cfg["upstream"]["tls"]) for k in ("min_version", "key_exchange_groups"))' \
+  "${admin_tls[@]}" -f "$chart/ci/listeners-values.yaml"
+app=$(awk '/^appVersion:/ {gsub(/"/, "", $2); print $2}' "$chart/Chart.yaml")
+image_is() {
+  local want=$1
+  shift
+  query "pod[\"containers\"][0][\"image\"] == \"docker.io/api7/aisix:$want\"" "$@"
+}
+check "the default image is the appVersion tag" image_is "$app"
+check "image.fips appends -fips to the appVersion tag" image_is "$app-fips" --set image.fips=true
+check "image.fips appends -fips to a set image.tag" image_is "1.2.3-fips" --set image.fips=true --set image.tag=1.2.3
+check "image.fips goes before a pinned digest" \
+  image_is "1.2.3-fips@sha256:abc" --set image.fips=true --set image.tag=1.2.3@sha256:abc
+check "a pinned digest is left alone without image.fips" \
+  image_is "1.2.3@sha256:abc" --set image.tag=1.2.3@sha256:abc
 
 [ "$fails" -eq 0 ] || { echo "$fails render check(s) failed"; exit 1; }

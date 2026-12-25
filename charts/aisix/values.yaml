@@ -21,7 +21,9 @@ image:
   tag: ""
   # -- Run the FIPS 140-3 build of the gateway: `-fips` is appended to the
   # tag, so the default pulls `<appVersion>-fips`. TLS and the gateway's own
-  # cryptography then run on the AWS-LC FIPS module
+  # cryptography then run on the AWS-LC FIPS module. A tag pinned with
+  # `@sha256:...` gets the suffix before the digest, which must then be the
+  # `-fips` image's
   fips: false
 
 ## The gateway runs as an AISIX Cloud data plane: it authenticates to the
@@ -289,8 +291,8 @@ config:
     # `[{name: per-server-mcp, match: "^/mcp-servers/([^/]+)/mcp$", rewrite: "/mcp/$1"}]`
     url_rewrites: []
     # -- Send the debug response headers on `/v1/chat/completions`,
-    # `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses` and Gemini
-    # `generateContent` / `streamGenerateContent`: `x-aisix-call-id`,
+    # `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses`,
+    # `/v1/responses/input_tokens` and the Gemini endpoints: `x-aisix-call-id`,
     # `x-aisix-served-by`, `x-aisix-route` and, where the response cache
     # applies (chat completions and Gemini), `x-aisix-cache*`. Off by default
     # because they reveal which model behind a model group answered
@@ -390,8 +392,8 @@ config:
       # -- Largest download accepted per media URL, in bytes
       max_bytes: 52428800
     bedrock:
-      # -- (string) Bedrock Mantle base URL where `/v1/messages/count_tokens`
-      # for a Claude model is counted when bedrock-runtime's CountTokens
+      # -- (string) Bedrock Mantle base URL where a token count for a Claude
+      # model is asked when bedrock-runtime's CountTokens
       # refuses that model. Null derives the public regional host
       # `https://bedrock-mantle.{region}.api.aws` from the provider key's
       # region; set it for a VPC endpoint or GovCloud
@@ -475,7 +477,7 @@ config:
 # configuration path: `cache.redis.url`, `cache.redis.username`,
 # `cache.redis.password`, `ratelimit.redis.username`,
 # `ratelimit.redis.password` or `id_signing_key` (the secret standalone mode
-# signs file, batch, fine-tuning job and video ids with). For example
+# signs file, batch, fine-tuning job, video and response ids with). For example
 # `{cache.redis.password: {secretName: redis-auth, key: password}}`
 configSecrets: {}
 

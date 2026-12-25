@@ -31,6 +31,7 @@ config:
   upstream:
     pool_idle_timeout_secs: 15
     tls:
-      post_quantum_key_exchange: false
+      min_version: TLSv1.3
+      key_exchange_groups: [X25519MLKEM768, secp384r1]
   etcd:
     request_timeout_ms: 10000
