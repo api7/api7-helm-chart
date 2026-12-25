@@ -171,14 +171,21 @@ listener points at the directory its Secret is mounted in.
 
 {{/*
 "aisix.listenerTLSJson" is the gateway's `tls` block for a listener whose
-Secret is mounted at .dir, from a `tls` value carrying `postQuantumKeyExchange`
-(null or absent = the gateway default). Shared by `listeners[].tls` and
+Secret is mounted at .dir, from a `tls` value carrying `postQuantumKeyExchange`,
+`minVersion` and `keyExchangeGroups` (null or absent = the gateway default).
+Shared by `listeners[].tls` and
 `admin.tls`, which the gateway reads into the same struct.
 */}}
 {{- define "aisix.listenerTLSJson" -}}
 {{- $tls := dict "cert_file" (printf "%s/tls.crt" .dir) "key_file" (printf "%s/tls.key" .dir) }}
 {{- if and (hasKey .tls "postQuantumKeyExchange") (not (kindIs "invalid" .tls.postQuantumKeyExchange)) }}
 {{- $_ := set $tls "post_quantum_key_exchange" .tls.postQuantumKeyExchange }}
+{{- end }}
+{{- if .tls.minVersion }}
+{{- $_ := set $tls "min_version" .tls.minVersion }}
+{{- end }}
+{{- if and (hasKey .tls "keyExchangeGroups") (not (kindIs "invalid" .tls.keyExchangeGroups)) }}
+{{- $_ := set $tls "key_exchange_groups" .tls.keyExchangeGroups }}
 {{- end }}
 {{- toJson $tls }}
 {{- end }}
@@ -559,4 +566,15 @@ Reject value combinations that render successfully but cannot run.
 {{- $names = append $names $listener.name }}
 {{- $ports = append $ports (int $listener.containerPort) }}
 {{- end }}
+{{- end }}
+
+{{/*
+The gateway image. image.fips puts "-fips" after the tag and before a pinned
+"@sha256:..." digest, which must then be the -fips image's digest.
+*/}}
+{{- define "aisix.image" -}}
+{{- $parts := splitList "@" (toString (.Values.image.tag | default .Chart.AppVersion)) -}}
+{{- $digest := "" -}}
+{{- if gt (len $parts) 1 }}{{ $digest = printf "@%s" (index $parts 1) }}{{ end -}}
+{{ .Values.image.repository }}:{{ index $parts 0 }}{{ if .Values.image.fips }}-fips{{ end }}{{ $digest }}
 {{- end }}

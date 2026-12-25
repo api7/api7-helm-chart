@@ -20,6 +20,22 @@ data:
       health_listen: {{ . | quote }}
       {{- end }}
       base_url: {{ .Values.api.dpmgrBaseURL | quote }}
+      {{- /* Both omitted when empty, which keeps Go's TLS defaults on the
+             gateway listener; dig, for an upgrade with --reuse-values. */}}
+      {{- $minVersion := dig "tls" "minVersion" "" .Values.dpm }}
+      {{- $groups := dig "tls" "keyExchangeGroups" list .Values.dpm }}
+      {{- if or $minVersion $groups }}
+      tls:
+        {{- with $minVersion }}
+        min_version: {{ . | quote }}
+        {{- end }}
+        {{- with $groups }}
+        key_exchange_groups:
+          {{- range . }}
+          - {{ . | quote }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
     database:
       url: {{ include "aisix-cp.databaseURL" . | quote }}
       ssl_root_cert: {{ include "aisix-cp.databaseSSLRootCert" . | quote }}

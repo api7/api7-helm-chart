@@ -87,7 +87,7 @@ Connect a data-plane (managed mode):
       -e AISIX_MANAGED__CP_CA_FILE=/etc/aisix/mtls/ca.pem \
       -v aisix-mtls:/var/lib/aisix \
       -p 3000:3000 \
-      {{ .Values.api.dpImage | default (printf "docker.io/api7/aisix:%s" .Chart.AppVersion) }}
+      {{ .Values.api.dpImage | default (printf "docker.io/api7/aisix:%s%s" .Chart.AppVersion (include "aisix-cp.imageVariant" .)) }}
 
   Check that it connected; this returns once it has loaded its configuration:
 
