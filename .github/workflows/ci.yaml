@@ -211,12 +211,14 @@ jobs:
                   exit 1
                 fi
                 # Both listeners answer /livez through the one proxy Service.
+                # The Service can refuse connections for about a second after
+                # the pod is Ready, until kube-proxy has synced.
                 kubectl -n "$ns" run curl-https --rm --attach --restart=Never \
                     --image=curlimages/curl:8.11.1 --command -- \
-                    curl -fsS -k https://aisix:443/livez
+                    curl -fsS -k --retry 10 --retry-delay 1 --retry-connrefused https://aisix:443/livez
                 kubectl -n "$ns" run curl-http --rm --attach --restart=Never \
                     --image=curlimages/curl:8.11.1 --command -- \
-                    curl -fsS http://aisix:80/livez
+                    curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://aisix:80/livez
                 helm uninstall aisix --namespace "$ns"
                 kubectl delete namespace "$ns"
               '
@@ -251,10 +253,11 @@ jobs:
                   exit 1
                 fi
                 # Reached over HTTPS through the admin Service: 401 without a
-                # key, 200 with one.
+                # key, 200 with one. Retried because the Service can refuse
+                # connections for about a second after the pod is Ready.
                 kubectl -n "$ns" run curl-admin --rm --attach --restart=Never \
                     --image=curlimages/curl:8.11.1 --command -- sh -ec "
-                      code=\$(curl -sk -o /dev/null -w %{http_code} https://aisix-admin:3001/admin/v1/models)
+                      code=\$(curl -sk --retry 10 --retry-delay 1 --retry-connrefused -o /dev/null -w %{http_code} https://aisix-admin:3001/admin/v1/models)
                       echo without key: \$code
                       test \$code = 401
                       curl -fsSk -o /dev/null -H \"Authorization: Bearer ci-admin-key\" https://aisix-admin:3001/admin/v1/models
