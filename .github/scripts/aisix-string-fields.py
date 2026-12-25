@@ -141,6 +141,16 @@ class StringFieldsTest(unittest.TestCase):
         pod = next(d for d in documents if d["kind"] == "Deployment")["spec"]["template"]["spec"]
         self.assertEqual(pod["nodeSelector"], {"zone": "a", "disktype": None})
 
+    def test_numeric_admin_keys(self):
+        def standalone(keys):
+            return render({"controlPlane": {"enabled": False}, "standalone": {"existingSecret": "r"},
+                           "admin": {"enabled": True, "keys": keys}})
+        secret = next(d for d in standalone([20261225, "k2"]) if d["metadata"]["name"] == "ci-aisix-admin"
+                      and d["kind"] == "Secret")
+        self.assertEqual(secret["stringData"], {"admin-keys": "20261225,k2"})
+        with self.assertRaisesRegex(AssertionError, "expected a string but got"):
+            standalone([1.10])
+
     def test_listener_named_like_a_boolean(self):
         documents = render({**connected(existingSecret="bundle"), "listeners": [
             {"name": "true", "containerPort": 3443, "servicePort": 443}]})
