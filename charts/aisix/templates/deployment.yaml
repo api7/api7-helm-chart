@@ -1,10 +1,10 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "aisix.fullname" . }}
+  name: {{ include "aisix.fullname" . | quote }}
   {{- with .Values.annotations }}
   annotations:
-    {{- toYaml . | nindent 4 }}
+    {{- include "aisix.stringMap" . | trim | nindent 4 }}
   {{- end }}
   labels:
     {{- include "aisix.labels" . | nindent 4 }}
@@ -31,13 +31,13 @@ spec:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
         {{- with .Values.podAnnotations }}
-        {{- toYaml . | nindent 8 }}
+        {{- include "aisix.stringMap" . | trim | nindent 8 }}
         {{- end }}
       labels:
         {{- include "aisix.labels" . | nindent 8 }}
         {{- include "aisix.selectorLabels" . | nindent 8 }}
         {{- with .Values.podLabels }}
-        {{- toYaml . | nindent 8 }}
+        {{- include "aisix.stringMap" . | trim | nindent 8 }}
         {{- end }}
     spec:
       # The gateway reads every AISIX_-prefixed environment variable as a
@@ -49,9 +49,9 @@ spec:
       # other than false.
       enableServiceLinks: false
       {{- include "aisix.imagePullSecrets" . | nindent 6 }}
-      serviceAccountName: {{ include "aisix.serviceAccountName" . }}
+      serviceAccountName: {{ include "aisix.serviceAccountName" . | quote }}
       {{- with .Values.priorityClassName }}
-      priorityClassName: {{ . }}
+      priorityClassName: {{ include "aisix.string" . | quote }}
       {{- end }}
       {{- with .Values.podSecurityContext }}
       securityContext:
@@ -205,23 +205,23 @@ spec:
         {{- if not (include "aisix.cpPemFromEnv" .) }}
         - name: cp-mtls
           secret:
-            secretName: {{ include "aisix.certSecretName" . }}
+            secretName: {{ include "aisix.certSecretName" . | quote }}
             items:
-              - key: {{ .Values.controlPlane.certificate.certKey }}
+              - key: {{ include "aisix.string" .Values.controlPlane.certificate.certKey | quote }}
                 path: cert.pem
-              - key: {{ .Values.controlPlane.certificate.keyKey }}
+              - key: {{ include "aisix.string" .Values.controlPlane.certificate.keyKey | quote }}
                 path: key.pem
-              - key: {{ .Values.controlPlane.certificate.caKey }}
+              - key: {{ include "aisix.string" .Values.controlPlane.certificate.caKey | quote }}
                 path: ca.pem
         {{- end }}
         {{- else }}
         - name: resources
           {{- if .Values.standalone.existingConfigMap }}
           configMap:
-            name: {{ include "aisix.resourcesObjectName" . }}
+            name: {{ include "aisix.resourcesObjectName" . | quote }}
           {{- else }}
           secret:
-            secretName: {{ include "aisix.resourcesObjectName" . }}
+            secretName: {{ include "aisix.resourcesObjectName" . | quote }}
           {{- end }}
         {{- end }}
         {{- range .Values.listeners }}
@@ -229,21 +229,21 @@ spec:
         {{- if .tls.secretName }}
         - name: tls-{{ .name }}
           secret:
-            secretName: {{ .tls.secretName }}
+            secretName: {{ include "aisix.string" .tls.secretName | quote }}
         {{- end }}
         {{- end }}
         {{- end }}
         {{- if include "aisix.adminTLS" . }}
         - name: admin-tls
           secret:
-            secretName: {{ .Values.admin.tls.secretName }}
+            secretName: {{ include "aisix.string" .Values.admin.tls.secretName | quote }}
         {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
-        {{- toYaml . | nindent 8 }}
+        {{- include "aisix.stringMap" . | trim | nindent 8 }}
       {{- end }}
       {{- with .Values.tolerations }}
       tolerations:
