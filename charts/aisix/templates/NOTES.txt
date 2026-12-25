@@ -17,11 +17,11 @@ appears in that environment's Data planes view once its first heartbeat lands.
 {{- else -}}
 It runs standalone, serving the resources declared in
 {{ include "aisix.standaloneResourcesPath" . }}
-{{- if .Values.standalone.existingSecret }} (from Secret {{ .Values.standalone.existingSecret }}){{ end }}
-{{- if .Values.standalone.existingConfigMap }} (from ConfigMap {{ .Values.standalone.existingConfigMap }}){{ end }}.
+{{- if .Values.standalone.existingSecret }} (from Secret {{ include "aisix.string" .Values.standalone.existingSecret }}){{ end }}
+{{- if .Values.standalone.existingConfigMap }} (from ConfigMap {{ include "aisix.string" .Values.standalone.existingConfigMap }}){{ end }}.
 {{- if include "aisix.adminEnabled" . }}
 {{- $adminScheme := ternary "https" "http" (not (empty (include "aisix.adminTLS" .))) }}
-The Admin API is served over {{ $adminScheme | upper }}{{ if include "aisix.adminTLS" . }} (certificate from Secret {{ .Values.admin.tls.secretName }}){{ end }} on the
+The Admin API is served over {{ $adminScheme | upper }}{{ if include "aisix.adminTLS" . }} (certificate from Secret {{ include "aisix.string" .Values.admin.tls.secretName }}){{ end }} on the
 {{ include "aisix.fullname" . }}-admin Service, port {{ .Values.admin.service.port }}. It is read-only; resources are
 declarative. Query it with one of the admin keys:
 
@@ -48,7 +48,7 @@ Watch it come up:
 {{ if .Values.listeners }}
 It serves these proxy listeners, all carrying the same routes:
 {{ range .Values.listeners }}
-  {{ .name }}: Service port {{ .servicePort }} -> container port {{ .containerPort }}{{ if .tls }}{{ if .tls.secretName }}, TLS from Secret {{ .tls.secretName }}{{ end }}{{ end }}
+  {{ .name }}: Service port {{ .servicePort }} -> container port {{ .containerPort }}{{ if .tls }}{{ if .tls.secretName }}, TLS from Secret {{ include "aisix.string" .tls.secretName }}{{ end }}{{ end }}
 {{- end }}
 {{ end }}
 Send a request through it{{ if .Values.listeners }} on the {{ (first .Values.listeners).name }} listener{{ end }}:
