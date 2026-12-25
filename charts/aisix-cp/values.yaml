@@ -6,7 +6,7 @@ global:
   # -- Image pull secrets applied to every pod created by this chart
   imagePullSecrets: []
   # -- Run the FIPS 140-3 builds of cp-api and dp-manager: their image tags
-  # get a "-fips" suffix (for example dev-fips). When api.dpImage is empty
+  # get a "-fips" suffix (`<tag>-fips`). When api.dpImage is empty
   # the console's Docker and Compose install snippets then also name the
   # gateway's -fips image; its Helm snippet keeps the gateway chart's own
   # tag and sets image.fips=true, which needs a gateway chart that has it.

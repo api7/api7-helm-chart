@@ -1,6 +1,6 @@
 # aisix-cp
 
-![Version: 1.14.0](https://img.shields.io/badge/Version-1.14.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.14.0](https://img.shields.io/badge/AppVersion-1.14.0-informational?style=flat-square)
+![Version: 1.15.0](https://img.shields.io/badge/Version-1.15.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.15.0](https://img.shields.io/badge/AppVersion-1.15.0-informational?style=flat-square)
 
 Helm chart for AISIX control plane (cp-api, dp-manager, dashboard)
 
@@ -102,7 +102,7 @@ helm repo add api7 https://charts.api7.ai
 helm repo update
 
 helm install aisix-cp api7/aisix-cp --namespace aisix --create-namespace \
-  --version 1.14.0 \
+  --version 1.15.0 \
   -f cp-values.yaml
 ```
 
@@ -111,7 +111,7 @@ same install, as long as you record what you generated:
 
 ```sh
 helm install aisix-cp api7/aisix-cp --namespace aisix --create-namespace \
-  --version 1.14.0 \
+  --version 1.15.0 \
   --set secrets.masterKey="$(openssl rand -base64 32)" \
   --set postgresql.auth.postgresPassword="$(openssl rand -hex 24)" \
   --set postgresql.auth.password="$(openssl rand -hex 24)"
@@ -181,7 +181,7 @@ fails the handshake with nothing logged to say why.
 
 The console's generated commands carry a gateway image, taken from
 `api.dpImage`. Left empty — the default — `cp-api` hands out the gateway of its
-own release, so this release hands out `docker.io/api7/aisix:1.14.0`.
+own release, so this release hands out `docker.io/api7/aisix:1.15.0`.
 Set it only to pin a different image, and remember that a value set explicitly
 carries forward across upgrades, so gateways added later come up on the old
 image.
@@ -362,7 +362,7 @@ install time:
 
 ```sh
 helm install aisix-cp api7/aisix-cp --namespace aisix --create-namespace \
-  --version 1.14.0 \
+  --version 1.15.0 \
   -f cp-values.yaml \
   --set postgresql.primary.podSecurityContext.enabled=false \
   --set postgresql.primary.containerSecurityContext.enabled=false
@@ -515,7 +515,7 @@ plane and hands out the gateway image from the same release as the chart.
 | externalDatabase.sslRootCert.key | string | `"ca.crt"` | Key in that Secret holding the CA bundle |
 | externalDatabase.sslmode | string | `"disable"` | libpq sslmode for the connection, e.g. `require` or `verify-full` for a managed database reached over a network you do not control. `verify-ca` and `verify-full` check the server certificate against the image's system trust store unless `sslRootCert` supplies the CA, which a database whose certificate is issued by a private CA (most managed databases) needs. With `sslRootCert` set, `require` verifies the CA too (libpq semantics) |
 | externalDatabase.username | string | `"aisix"` | Database role the control plane connects as. It has to be able to run the schema migrations cp-api applies at startup: on-premises that means owning the database, with no SUPERUSER, CREATEROLE or BYPASSRLS needed |
-| global.fips | bool | `false` | Run the FIPS 140-3 builds of cp-api and dp-manager: their image tags get a "-fips" suffix (for example dev-fips). When api.dpImage is empty the console's Docker and Compose install snippets then also name the gateway's -fips image; its Helm snippet keeps the gateway chart's own tag and sets image.fips=true, which needs a gateway chart that has it. A tag pinned with "@sha256:..." gets the suffix before the digest, which must then be the -fips image's |
+| global.fips | bool | `false` | Run the FIPS 140-3 builds of cp-api and dp-manager: their image tags get a "-fips" suffix (`<tag>-fips`). When api.dpImage is empty the console's Docker and Compose install snippets then also name the gateway's -fips image; its Helm snippet keeps the gateway chart's own tag and sets image.fips=true, which needs a gateway chart that has it. A tag pinned with "@sha256:..." gets the suffix before the digest, which must then be the -fips image's |
 | global.imagePullSecrets | list | `[]` | Image pull secrets applied to every pod created by this chart |
 | global.storageClass | string | `""` | StorageClass for the built-in PostgreSQL volume. Empty uses the cluster's default StorageClass |
 | postgresql.auth.database | string | `"aisix_cloud"` | Database name the control plane uses |
