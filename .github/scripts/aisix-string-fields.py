@@ -6,10 +6,15 @@ it is another type, which the API server refuses. Needs helm and PyYAML.
 """
 import json
 import os
+import re
 import subprocess
 import unittest
 
 import yaml
+
+# Helm and the API server read 1e3 as a number; PyYAML alone does not.
+yaml.SafeLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:float", re.compile(r"^[-+]?[0-9]+(\.[0-9]*)?[eE][-+]?[0-9]+$"), list("-+0123456789"))
 
 CHART = os.environ.get("CHART_DIR", "charts/aisix")
 STRING_KEYS = {"name", "key", "namespace", "secretName", "serviceAccountName", "priorityClassName"}
@@ -63,7 +68,8 @@ def common(name, key):
         "listeners": [{"name": "https", "containerPort": 3443, "servicePort": 443,
                        "tls": {"secretName": name}}],
         "keda": {"enabled": True, "annotations": {"id": key},
-                 "triggers": [{"type": "prometheus", "metadata": {"threshold": key}}]},
+                 "triggers": [{"type": "prometheus", "name": name, "metadata": {"threshold": key},
+                               "authenticationRef": {"name": name}}]},
     }
 
 
@@ -122,11 +128,27 @@ class StringFieldsTest(unittest.TestCase):
     def test_values_without_a_faithful_text_are_refused(self):
         """1.10 is 1.1 once parsed, and unescaped dots in --set nest a map."""
         valid = connected(existingSecret="bundle")
-        for value in (1.10, 1234567890123456789, {"a": "b"}, ["a"]):
+        for value in (1.10, 1234567890123456789, -1234567890123456789, {"a": "b"}, ["a"]):
             for setting in ({"extraEnvVars": [{"name": "X", "value": value}]},
                             {"serviceAccount": {"annotations": {"id": value}}}):
                 with self.subTest(setting=setting), self.assertRaisesRegex(AssertionError, "expected a string but got"):
                     render({**valid, **setting})
+
+    def test_null_still_removes_a_map_key(self):
+        """An empty string instead would ask for a node whose label is empty."""
+        documents = render({**connected(existingSecret="bundle"),
+                            "nodeSelector": {"zone": "a", "disktype": None}})
+        pod = next(d for d in documents if d["kind"] == "Deployment")["spec"]["template"]["spec"]
+        self.assertEqual(pod["nodeSelector"], {"zone": "a", "disktype": None})
+
+    def test_listener_named_like_a_boolean(self):
+        documents = render({**connected(existingSecret="bundle"), "listeners": [
+            {"name": "true", "containerPort": 3443, "servicePort": 443}]})
+        pod = next(d for d in documents if d["kind"] == "Deployment")["spec"]["template"]["spec"]
+        self.assertEqual(pod["containers"][0]["ports"][0]["name"], "true")
+        self.assertEqual(pod["containers"][0]["readinessProbe"]["httpGet"]["port"], "true")
+        port = next(d for d in documents if d["metadata"]["name"] == "ci-aisix" and d["kind"] == "Service")["spec"]["ports"][0]
+        self.assertEqual((port["name"], port["targetPort"]), ("true", "true"))
 
     def test_chart_rendered_bundle_and_release_names(self):
         values = {**connected(cert="c", key="k", ca="a", certKey="1", keyKey="true", caKey="null"),

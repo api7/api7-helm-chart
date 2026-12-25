@@ -667,7 +667,7 @@ preStopSleepSeconds: 30
 # for a name chart 1.5.0 set, the rendered container then lists it twice, which
 # Helm 4 server-side apply rejects. New installs set the value in its own key
 # or under `config`. Quote a value that is not plain text: YAML reads an
-# unquoted `0644` as 420 and `yes` as true
+# unquoted `0644` as 420, `1.0` as 1 and `yes` as true
 extraEnvVars: []
 
 # -- Name of an existing Secret whose keys are imported into the gateway

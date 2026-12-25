@@ -17,9 +17,9 @@ spec:
   ports:
     {{- if .Values.listeners }}
     {{- range .Values.listeners }}
-    - name: {{ .name }}
+    - name: {{ include "aisix.string" .name | quote }}
       port: {{ .servicePort }}
-      targetPort: {{ .name }}
+      targetPort: {{ include "aisix.string" .name | quote }}
       protocol: TCP
       {{- if and .nodePort (ne (toString $.Values.service.type) "ClusterIP") }}
       nodePort: {{ .nodePort }}

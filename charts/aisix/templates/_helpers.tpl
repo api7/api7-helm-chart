@@ -40,7 +40,7 @@ lost (1.10 is 1.1 by now) or that is not a scalar is refused, not guessed.
 {{- . }}
 {{- else if or (kindIs "map" .) (kindIs "slice" .) }}
 {{- fail (printf "expected a string but got %s: with --set, escape the dots of a key as \\." (toJson .)) }}
-{{- else if and (kindIs "float64" .) (or (ne (floor .) .) (ge . 9007199254740992.0)) }}
+{{- else if and (kindIs "float64" .) (or (ne (floor .) .) (ge . 9007199254740992.0) (le . -9007199254740992.0)) }}
 {{- fail (printf "expected a string but got the number %s, which may not be what was written: put the value in quotes" (toJson .)) }}
 {{- else if not (kindIs "invalid" .) }}
 {{- toJson . }}
@@ -48,11 +48,12 @@ lost (1.10 is 1.1 by now) or that is not a scalar is refused, not guessed.
 {{- end }}
 
 {{/*
-A string-to-string map (annotations, labels, nodeSelector, KEDA trigger metadata) from values.
+A string-to-string map (annotations, labels, nodeSelector, KEDA trigger metadata) from values. A
+null stays null: it is how an overriding values file removes a key.
 */}}
 {{- define "aisix.stringMap" -}}
 {{- range $key, $value := . }}
-{{ $key | quote }}: {{ include "aisix.string" $value | quote }}
+{{ $key | quote }}: {{ if kindIs "invalid" $value }}null{{ else }}{{ include "aisix.string" $value | quote }}{{ end }}
 {{- end }}
 {{- end }}
 

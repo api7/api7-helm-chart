@@ -32,6 +32,11 @@ spec:
     {{- with $trigger.metadata }}
     {{- $_ := set $trigger "metadata" (include "aisix.stringMap" . | fromYaml) }}
     {{- end }}
+    {{- range $ref := list $trigger ($trigger.authenticationRef | default dict) }}
+    {{- if $ref.name }}
+    {{- $_ := set $ref "name" (include "aisix.string" $ref.name) }}
+    {{- end }}
+    {{- end }}
     {{- $triggers = append $triggers $trigger }}
     {{- end }}
     {{- toYaml $triggers | nindent 4 }}
