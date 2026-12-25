@@ -129,7 +129,7 @@ listeners: []
 #       secretName: aisix-proxy-tls   # kubernetes.io/tls Secret (keys tls.crt / tls.key), e.g. issued by cert-manager
 #       postQuantumKeyExchange: true  # optional; set false to restrict this listener to classical TLS 1.3 key-exchange groups
 #       minVersion: TLSv1.3           # optional; TLSv1.2 (default) or TLSv1.3 — the lowest TLS version this listener accepts
-#       keyExchangeGroups: [X25519MLKEM768]  # optional; the only key-exchange groups this listener accepts, most preferred first, no fallback
+#       keyExchangeGroups: [X25519MLKEM768]  # optional; the only key-exchange groups this listener accepts, most preferred first, no fallback. On the first entry, which the probes use, X25519MLKEM768 alone needs a Kubernetes 1.33 or later kubelet
 #   - name: http
 #     containerPort: 3000
 #     servicePort: 80

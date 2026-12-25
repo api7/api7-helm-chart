@@ -516,6 +516,12 @@ listeners:
       keyExchangeGroups: [X25519MLKEM768]
 ```
 
+The kubelet probes the first entry, so it has to be able to connect with this
+policy. The kubelet offers `X25519MLKEM768` from Kubernetes 1.33; on an older
+cluster the probes of a listener that accepts nothing else fail and the pod never
+becomes ready. There, put a plain-HTTP entry first in `listeners`, or add a
+classical group such as `secp256r1` to the list.
+
 `admin.tls` takes the same two settings. The gateway's outbound connections
 read `config.upstream.tls.min_version` and
 `config.upstream.tls.key_exchange_groups`. An unknown group name stops the
