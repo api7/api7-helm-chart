@@ -537,10 +537,11 @@ image:
 The gateway then runs the `<tag>-fips` image, whose TLS and own cryptography
 run on the AWS-LC FIPS module. It offers only FIPS-approved key-exchange
 groups, so `x25519` in a `keyExchangeGroups` / `key_exchange_groups` list
-stops it at startup. Ids, cursors and MCP sign-ins issued by a gateway earlier
-than 1.15.0 are not accepted after the switch: those ids answer 404 and MCP
-users sign in again. Those issued by a default gateway of 1.15.0 or later keep
-working.
+stops it at startup. File, batch, fine-tuning job and video ids, list cursors
+and MCP sign-ins issued by a gateway earlier than 1.15.0 are not accepted after
+the switch: those ids and cursors answer 404 and MCP users sign in again.
+`/v1/responses` ids issued before 1.15.0, and everything issued by a default
+gateway of 1.15.0 or later, keep working.
 
 ### Bind a privileged port
 
