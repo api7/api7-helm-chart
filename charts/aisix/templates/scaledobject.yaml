@@ -33,7 +33,7 @@ spec:
     {{- $_ := set $trigger "metadata" (include "aisix.stringMap" . | fromYaml) }}
     {{- end }}
     {{- range $ref := list $trigger ($trigger.authenticationRef | default dict) }}
-    {{- if $ref.name }}
+    {{- if not (kindIs "invalid" $ref.name) }}
     {{- $_ := set $ref "name" (include "aisix.string" $ref.name) }}
     {{- end }}
     {{- end }}

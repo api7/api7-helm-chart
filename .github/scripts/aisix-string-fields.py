@@ -68,7 +68,7 @@ def common(name, key):
         "listeners": [{"name": "https", "containerPort": 3443, "servicePort": 443,
                        "tls": {"secretName": name}}],
         "keda": {"enabled": True, "annotations": {"id": key},
-                 "triggers": [{"type": "prometheus", "name": name, "metadata": {"threshold": key},
+                 "triggers": [{"type": "prometheus", "name": False, "metadata": {"threshold": key},
                                "authenticationRef": {"name": name}}]},
     }
 
