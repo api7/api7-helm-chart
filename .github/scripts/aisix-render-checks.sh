@@ -216,5 +216,9 @@ check "image.fips goes before a pinned digest" \
   image_is "1.2.3-fips@sha256:abc" --set image.fips=true --set image.tag=1.2.3@sha256:abc
 check "a pinned digest is left alone without image.fips" \
   image_is "1.2.3@sha256:abc" --set image.tag=1.2.3@sha256:abc
+check "NOTES name a Secret whose name is a number as written" \
+  notes_say "(from Secret 20261225)" -f <(printf 'controlPlane: {enabled: false}\nstandalone: {existingSecret: 20261225}\n')
+check "string fields fed from values stay strings" \
+  python3 .github/scripts/aisix-string-fields.py
 
 [ "$fails" -eq 0 ] || { echo "$fails render check(s) failed"; exit 1; }

@@ -29,6 +29,35 @@ Create chart name and version as used by the chart label.
 {{- end }}
 
 {{/*
+A value as the text of a string field; pipe it to `quote`, or YAML may read
+an unquoted name such as 123 or true as another type, which the API server
+refuses. toJson because a number from a values file is a float, which
+`quote` alone would write as 1.2345678e+07. A value whose text is already
+lost (1.10 is 1.1 by now) or that is not a scalar is refused, not guessed.
+*/}}
+{{- define "aisix.string" -}}
+{{- if kindIs "string" . }}
+{{- . }}
+{{- else if or (kindIs "map" .) (kindIs "slice" .) }}
+{{- fail (printf "expected a string but got %s: with --set, escape the dots of a key as \\." (toJson .)) }}
+{{- else if and (kindIs "float64" .) (or (ne (floor .) .) (ge . 9007199254740992.0) (le . -9007199254740992.0)) }}
+{{- fail (printf "expected a string but got the number %s, which may not be what was written: put the value in quotes" (toJson .)) }}
+{{- else if not (kindIs "invalid" .) }}
+{{- toJson . }}
+{{- end }}
+{{- end }}
+
+{{/*
+A string-to-string map (annotations, labels, nodeSelector, KEDA trigger metadata) from values. A
+null stays null: it is how an overriding values file removes a key.
+*/}}
+{{- define "aisix.stringMap" -}}
+{{- range $key, $value := . }}
+{{ $key | quote }}: {{ if kindIs "invalid" $value }}null{{ else }}{{ include "aisix.string" $value | quote }}{{ end }}
+{{- end }}
+{{- end }}
+
+{{/*
 Common labels
 */}}
 {{- define "aisix.labels" -}}
@@ -39,11 +68,13 @@ app.kubernetes.io/part-of: aisix
 {{- end }}
 
 {{/*
-Selector labels
+Selector labels. toYaml quotes only what needs it: these labels are in the
+ConfigMap and Secret text that checksum/config and checksum/secret hash, so
+quoting every value would roll the pods.
 */}}
 {{- define "aisix.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "aisix.name" . }}
-app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/name: {{ include "aisix.name" . | toYaml }}
+app.kubernetes.io/instance: {{ .Release.Name | toYaml }}
 app.kubernetes.io/component: gateway
 {{- end }}
 
@@ -52,9 +83,9 @@ ServiceAccount name.
 */}}
 {{- define "aisix.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
-{{- default (include "aisix.fullname" .) .Values.serviceAccount.name }}
+{{- include "aisix.string" (default (include "aisix.fullname" .) .Values.serviceAccount.name) }}
 {{- else }}
-{{- default "default" .Values.serviceAccount.name }}
+{{- include "aisix.string" (default "default" .Values.serviceAccount.name) }}
 {{- end }}
 {{- end }}
 
@@ -64,7 +95,9 @@ Image pull secrets.
 {{- define "aisix.imagePullSecrets" -}}
 {{- with .Values.global.imagePullSecrets }}
 imagePullSecrets:
-  {{- toYaml . | nindent 2 }}
+  {{- range . }}
+  - name: {{ include "aisix.string" .name | quote }}
+  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -73,7 +106,7 @@ Name of the Secret holding the gateway certificate bundle.
 */}}
 {{- define "aisix.certSecretName" -}}
 {{- if .Values.controlPlane.certificate.existingSecret }}
-{{- .Values.controlPlane.certificate.existingSecret }}
+{{- include "aisix.string" .Values.controlPlane.certificate.existingSecret }}
 {{- else }}
 {{- printf "%s-mtls" (include "aisix.fullname" .) }}
 {{- end }}
@@ -96,9 +129,9 @@ Name of the Secret or ConfigMap holding resources.yaml.
 */}}
 {{- define "aisix.resourcesObjectName" -}}
 {{- if .Values.standalone.existingSecret }}
-{{- .Values.standalone.existingSecret }}
+{{- include "aisix.string" .Values.standalone.existingSecret }}
 {{- else if .Values.standalone.existingConfigMap }}
-{{- .Values.standalone.existingConfigMap }}
+{{- include "aisix.string" .Values.standalone.existingConfigMap }}
 {{- else }}
 {{- printf "%s-resources" (include "aisix.fullname" .) }}
 {{- end }}
@@ -109,7 +142,7 @@ Name of the Secret holding the rate-limit Redis URL.
 */}}
 {{- define "aisix.redisSecretName" -}}
 {{- if .Values.rateLimit.redis.existingSecret }}
-{{- .Values.rateLimit.redis.existingSecret }}
+{{- include "aisix.string" .Values.rateLimit.redis.existingSecret }}
 {{- else }}
 {{- printf "%s-ratelimit" (include "aisix.fullname" .) }}
 {{- end }}
@@ -120,7 +153,7 @@ Secret key holding the rate-limit Redis URL.
 */}}
 {{- define "aisix.redisSecretKey" -}}
 {{- if .Values.rateLimit.redis.existingSecret }}
-{{- .Values.rateLimit.redis.existingSecretKey | default "redis-url" }}
+{{- include "aisix.string" (.Values.rateLimit.redis.existingSecretKey | default "redis-url") }}
 {{- else }}
 {{- "redis-url" }}
 {{- end }}
@@ -332,11 +365,11 @@ source, so the chart's own variables and `extraEnvVars` still win over both.
 {{- define "aisix.envFrom" -}}
 {{- with .Values.extraEnvVarsCM }}
 - configMapRef:
-    name: {{ . }}
+    name: {{ include "aisix.string" . | quote }}
 {{- end }}
 {{- with .Values.extraEnvVarsSecret }}
 - secretRef:
-    name: {{ . }}
+    name: {{ include "aisix.string" . | quote }}
 {{- end }}
 {{- end }}
 
@@ -355,7 +388,7 @@ gave it where the chart no longer sets it.
 {{- $chart := list (dict "name" "AISIX_CONFIG_PATH" "value" (include "aisix.configPath" .)) }}
 {{- if and .Values.controlPlane.enabled (include "aisix.cpPemFromEnv" .) }}
 {{- range $slot, $key := dict "CERT" .Values.controlPlane.certificate.certKey "KEY" .Values.controlPlane.certificate.keyKey "CA" .Values.controlPlane.certificate.caKey }}
-{{- $chart = append $chart (dict "name" (printf "AISIX_MANAGED__CP_%s_PEM" $slot) "valueFrom" (dict "secretKeyRef" (dict "name" (include "aisix.certSecretName" $) "key" $key))) }}
+{{- $chart = append $chart (dict "name" (printf "AISIX_MANAGED__CP_%s_PEM" $slot) "valueFrom" (dict "secretKeyRef" (dict "name" (include "aisix.certSecretName" $) "key" (include "aisix.string" $key)))) }}
 {{- end }}
 {{- end }}
 {{- if and (eq .Values.rateLimit.backend "redis") (or .Values.rateLimit.redis.url .Values.rateLimit.redis.existingSecret) }}
@@ -365,9 +398,23 @@ gave it where the chart no longer sets it.
 {{- $chart = append $chart (dict "name" "AISIX_ADMIN__ADMIN_KEYS" "valueFrom" (dict "secretKeyRef" (dict "name" (include "aisix.adminSecretName" .) "key" (include "aisix.adminSecretKey" .)))) }}
 {{- end }}
 {{- range $path, $ref := (.Values.configSecrets | default dict) }}
-{{- $chart = append $chart (dict "name" (include "aisix.configSecretEnvName" $path) "valueFrom" (dict "secretKeyRef" (dict "name" $ref.secretName "key" $ref.key))) }}
+{{- $chart = append $chart (dict "name" (include "aisix.configSecretEnvName" $path) "valueFrom" (dict "secretKeyRef" (dict "name" (include "aisix.string" $ref.secretName) "key" (include "aisix.string" $ref.key)))) }}
 {{- end }}
-{{- $extra := .Values.extraEnvVars | default list }}
+{{- /* Verbatim but for a value, or a Secret or ConfigMap name or key, that
+       YAML read as another type: it is written back as a string. */}}
+{{- $extra := list }}
+{{- range .Values.extraEnvVars }}
+{{- $entry := deepCopy . }}
+{{- $from := $entry.valueFrom | default dict }}
+{{- range $fields := list $entry ($from.secretKeyRef | default dict) ($from.configMapKeyRef | default dict) }}
+{{- range $field := list "name" "key" "value" }}
+{{- if and (hasKey $fields $field) (not (kindIs "invalid" (get $fields $field))) }}
+{{- $_ := set $fields $field (include "aisix.string" (get $fields $field)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $extra = append $extra $entry }}
+{{- end }}
 {{- $overridden := list }}
 {{- range $extra }}
 {{- $overridden = append $overridden .name }}
@@ -412,7 +459,7 @@ twice. Only the entries the chart no longer renders use these values.
 {{- end }}
 {{- $env = append $env (dict "name" "AISIX_MANAGED__HEARTBEAT_INTERVAL_SECS" "value" (toString .Values.controlPlane.heartbeatIntervalSeconds)) }}
 {{- range $slot, $key := dict "CERT" .Values.controlPlane.certificate.certKey "KEY" .Values.controlPlane.certificate.keyKey "CA" .Values.controlPlane.certificate.caKey }}
-{{- $env = append $env (dict "name" (printf "AISIX_MANAGED__CP_%s_PEM" $slot) "valueFrom" (dict "secretKeyRef" (dict "name" (include "aisix.certSecretName" $) "key" $key))) }}
+{{- $env = append $env (dict "name" (printf "AISIX_MANAGED__CP_%s_PEM" $slot) "valueFrom" (dict "secretKeyRef" (dict "name" (include "aisix.certSecretName" $) "key" (include "aisix.string" $key)))) }}
 {{- end }}
 {{- end }}
 {{- /* 1.5.0 refused a Redis backend without one of these. */}}
@@ -440,11 +487,11 @@ AISIX_{{ . | upper | replace "." "__" }}
 {{- end }}
 
 {{- define "aisix.adminSecretName" -}}
-{{- .Values.admin.existingSecret | default (printf "%s-admin" (include "aisix.fullname" .)) }}
+{{- include "aisix.string" (.Values.admin.existingSecret | default (printf "%s-admin" (include "aisix.fullname" .))) }}
 {{- end }}
 
 {{- define "aisix.adminSecretKey" -}}
-{{- if .Values.admin.existingSecret }}{{ .Values.admin.existingSecretKey | default "admin-keys" }}{{ else }}admin-keys{{ end }}
+{{- if .Values.admin.existingSecret }}{{ include "aisix.string" (.Values.admin.existingSecretKey | default "admin-keys") }}{{ else }}admin-keys{{ end }}
 {{- end }}
 
 {{/*
