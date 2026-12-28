@@ -1,0 +1,79 @@
+suite: gateway config file
+release:
+  name: ci
+values:
+  - ../ci/default-values.yaml
+tests:
+  - it: writes config values to the file, list-typed ones included
+    template: configmap.yaml
+    values:
+      - ../ci/config-values.yaml
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: observability.heap_profiling.auto_dump.thresholds
+          value: [0.7, 0.95]
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: proxy.request_id.accept_headers
+          value: [x-aisix-request-id, x-request-id]
+
+  - it: renders no etcd or managed section in standalone mode
+    template: configmap.yaml
+    values:
+      - ../ci/standalone-values.yaml
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: resources_file
+          value: /etc/aisix/resources/resources.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: admin
+          value:
+            enabled: false
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: etcd
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: managed
+
+  - it: refuses a chart-owned key under config
+    set:
+      config.proxy.addr: 0.0.0.0:1
+    asserts:
+      - failedTemplate:
+          errorPattern: "config.proxy.addr is set by the chart and cannot be written under config: use containerPorts.proxy"
+
+  - it: refuses a credential under config
+    set:
+      config.cache.redis.password: x
+    asserts:
+      - failedTemplate:
+          errorPattern: "config.cache.redis.password holds a credential .* set it through configSecrets.cache.redis.password"
+
+  # A literal `cache.redis.password` key would slip past the path checks above.
+  - it: refuses a dotted key under config
+    set:
+      config:
+        cache.redis.password: x
+    asserts:
+      - failedTemplate:
+          errorPattern: config key "cache.redis.password" contains a dot
+
+  - it: refuses a configSecrets key outside the allow-list
+    set:
+      configSecrets:
+        upstream.timeout_ms:
+          secretName: a
+          key: b
+    asserts:
+      - failedTemplate:
+          errorPattern: configSecrets.upstream.timeout_ms is not a credential-bearing setting

@@ -1,0 +1,46 @@
+suite: NOTES.txt
+release:
+  name: ci
+values:
+  - ../ci/default-values.yaml
+tests:
+  - it: says the Admin API is not exposed while it is off
+    template: NOTES.txt
+    values:
+      - ../ci/standalone-values.yaml
+    asserts:
+      - matchRegexRaw:
+          pattern: The admin API is not exposed
+
+  - it: points at the admin Service over HTTP when the Admin API is on
+    template: NOTES.txt
+    values:
+      - ../ci/standalone-values.yaml
+    set: &adminOn
+      admin.enabled: true
+      admin.keys: [k1, k2]
+    asserts:
+      - matchRegexRaw:
+          pattern: curl http://localhost:3001/admin/v1/models
+
+  - it: points at the admin Service over HTTPS with admin.tls
+    template: NOTES.txt
+    values:
+      - ../ci/standalone-values.yaml
+    set:
+      <<: *adminOn
+      admin.tls.secretName: admin-cert
+    asserts:
+      - matchRegexRaw:
+          pattern: curl -k https://localhost:3001/admin/v1/models
+
+  - it: no longer claims the Admin API is not exposed when it is on
+    template: NOTES.txt
+    values:
+      - ../ci/standalone-values.yaml
+    set: *adminOn
+    asserts:
+      - matchRegexRaw:
+          pattern: has been deployed as ci-aisix\.
+      - notMatchRegexRaw:
+          pattern: not exposed

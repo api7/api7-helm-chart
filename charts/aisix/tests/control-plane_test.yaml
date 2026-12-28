@@ -1,0 +1,106 @@
+suite: control-plane mTLS bundle
+release:
+  name: ci
+values:
+  - ../ci/default-values.yaml
+tests:
+  - it: mounts the mTLS bundle as files
+    asserts:
+      - template: configmap.yaml
+        isSubset:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: managed
+          content:
+            cp_cert_file: /etc/aisix/cp-mtls/cert.pem
+            cp_key_file: /etc/aisix/cp-mtls/key.pem
+            cp_ca_file: /etc/aisix/cp-mtls/ca.pem
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.volumes[?(@.name == "cp-mtls")].secret.secretName
+          value: aisix-gateway-certificate
+      - template: deployment.yaml
+        contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: cp-mtls
+            mountPath: /etc/aisix/cp-mtls
+            readOnly: true
+      - template: deployment.yaml
+        exists:
+          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_CONFIG_PATH")]
+      - template: deployment.yaml
+        notExists:
+          path: spec.template.spec.containers[0].env[?(@.name =~ /^AISIX_MANAGED__CP_/)]
+
+  # The gateway rejects a PEM and a file for the same slot, so one PEM in
+  # extraEnvVars moves the whole bundle back to environment variables.
+  - it: keeps the env wiring for extraEnvVars PEMs, with no file keys and no mount
+    set:
+      extraEnvVars:
+        - name: AISIX_MANAGED__CP_CERT_PEM
+          value: pem
+    asserts:
+      - template: configmap.yaml
+        equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: managed.enabled
+          value: true
+      # Any cp_*_file key, not only the three the chart writes today.
+      - template: configmap.yaml
+        notMatchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)^\s*"?cp_([^:]*_)?file"?:'
+      - template: deployment.yaml
+        exists:
+          path: spec.template.spec.volumes[?(@.name == "config")]
+      - template: deployment.yaml
+        notExists:
+          path: spec.template.spec.volumes[?(@.name == "cp-mtls")]
+      - template: deployment.yaml
+        notExists:
+          path: spec.template.spec.containers[0].volumeMounts[?(@.name == "cp-mtls")]
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_MANAGED__CP_KEY_PEM")]
+          value: &keyPem
+            name: AISIX_MANAGED__CP_KEY_PEM
+            valueFrom:
+              secretKeyRef:
+                name: aisix-gateway-certificate
+                key: key.pem
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_MANAGED__CP_CA_PEM")]
+          value: &caPem
+            name: AISIX_MANAGED__CP_CA_PEM
+            valueFrom:
+              secretKeyRef:
+                name: aisix-gateway-certificate
+                key: ca.pem
+
+  # 1.5.0 rendered the chart's own PEM variables and then the extraEnvVars ones,
+  # duplicate names included. Rendering the same pair keeps an upgrade's
+  # three-way merge from deleting both entries of a name that one side drops.
+  - it: renders extraEnvVars PEMs after the chart's own, exactly as 1.5.0 did
+    template: deployment.yaml
+    set:
+      extraEnvVars:
+        - name: AISIX_MANAGED__CP_CERT_PEM
+          value: pem
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: AISIX_CONFIG_PATH
+              value: /etc/aisix/chart/config.yaml
+            - *caPem
+            - name: AISIX_MANAGED__CP_CERT_PEM
+              valueFrom:
+                secretKeyRef:
+                  name: aisix-gateway-certificate
+                  key: cert.pem
+            - *keyPem
+            - name: AISIX_MANAGED__CP_CERT_PEM
+              value: pem
