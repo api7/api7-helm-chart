@@ -52,6 +52,9 @@ A string-to-string map (annotations, labels, nodeSelector, KEDA trigger metadata
 null stays null: it is how an overriding values file removes a key.
 */}}
 {{- define "aisix.stringMap" -}}
+{{- if and . (not (kindIs "map" .)) }}
+{{- fail (printf "expected a map of strings but got %s: write each entry as key: value" (toJson .)) }}
+{{- end }}
 {{- range $key, $value := . }}
 {{ $key | quote }}: {{ if kindIs "invalid" $value }}null{{ else }}{{ include "aisix.string" $value | quote }}{{ end }}
 {{- end }}

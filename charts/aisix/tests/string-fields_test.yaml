@@ -567,3 +567,12 @@ tests:
       serviceAccount.annotations: {id: [a]}
     asserts:
       - failedTemplate: *gotList
+
+  # Iterating over a list would turn its indexes into keys.
+  - it: refuses a list where a map of strings belongs
+    set:
+      <<: *connected
+      metrics.service.annotations: [team-a]
+    asserts:
+      - failedTemplate:
+          errorPattern: 'expected a map of strings but got \[\"team-a\"\]'
