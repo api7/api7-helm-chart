@@ -1,0 +1,169 @@
+suite: gateway container environment
+release:
+  name: ci
+values:
+  - ../ci/default-values.yaml
+tests:
+  # extraEnvVars wins on a repeated name (Kubernetes takes the last entry), and
+  # the chart drops its own entry for a name new since 1.5.0: a repeated name
+  # breaks upgrades after a rollback and is refused by server-side apply.
+  # These cases compare the whole list, so a repeated name cannot hide. They
+  # also pin that the pod has no other container whose list would need the check.
+  - it: leaves no repeated name when extraEnvVars overrides a name new since 1.5.0 (control plane)
+    template: deployment.yaml
+    set: &newNames
+      configSecrets:
+        cache.redis.password:
+          secretName: redis-auth
+          key: password
+      extraEnvVars:
+        - name: AISIX_CACHE__REDIS__PASSWORD
+          value: user
+        - name: TZ
+          value: UTC
+    asserts:
+      - equal: &newNamesEnv
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: AISIX_CONFIG_PATH
+              value: /etc/aisix/chart/config.yaml
+            - name: AISIX_CACHE__REDIS__PASSWORD
+              value: user
+            - name: TZ
+              value: UTC
+      - lengthEqual: &oneContainer
+          path: spec.template.spec.containers
+          count: 1
+      - notExists: &noInitContainers
+          path: spec.template.spec.initContainers
+
+  - it: leaves no repeated name when extraEnvVars overrides a name new since 1.5.0 (standalone)
+    template: deployment.yaml
+    values:
+      - ../ci/standalone-values.yaml
+    set: *newNames
+    asserts:
+      - equal: *newNamesEnv
+      - lengthEqual: *oneContainer
+      - notExists: *noInitContainers
+
+  # A 1.5.0 release that overrides a name 1.5.0 rendered carries it twice; an
+  # upgrade whose manifest carries it once deletes both entries, the override
+  # included. So for those names the chart's own entry stays ahead of the user's.
+  - it: keeps 1.5.0's pair for a name 1.5.0 rendered, with the user's entry last
+    template: deployment.yaml
+    set:
+      extraEnvVars:
+        - name: AISIX_MANAGED__CP_BASE_URL
+          value: https://cp.example.com
+        - name: AISIX_MANAGED__HEARTBEAT_INTERVAL_SECS
+          value: "42"
+        - name: AISIX_PROXY__ADDR
+          value: 0.0.0.0:8080
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: AISIX_CONFIG_PATH
+              value: /etc/aisix/chart/config.yaml
+            - name: AISIX_PROXY__ADDR
+              value: 0.0.0.0:3000
+            - name: AISIX_MANAGED__CP_BASE_URL
+              value: https://dp-manager.example.com:7944
+            - name: AISIX_MANAGED__HEARTBEAT_INTERVAL_SECS
+              value: "15"
+            - name: AISIX_MANAGED__CP_BASE_URL
+              value: https://cp.example.com
+            - name: AISIX_MANAGED__HEARTBEAT_INTERVAL_SECS
+              value: "42"
+            - name: AISIX_PROXY__ADDR
+              value: 0.0.0.0:8080
+
+  - it: repeats no control-plane name in standalone mode, where 1.5.0 never rendered them
+    template: deployment.yaml
+    values:
+      - ../ci/standalone-values.yaml
+    set:
+      extraEnvVars:
+        - name: AISIX_MANAGED__CP_BASE_URL
+          value: https://cp.example.com
+        - name: AISIX_MANAGED__HEARTBEAT_INTERVAL_SECS
+          value: "42"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: AISIX_CONFIG_PATH
+              value: /etc/aisix/chart/config.yaml
+            - name: AISIX_MANAGED__CP_BASE_URL
+              value: https://cp.example.com
+            - name: AISIX_MANAGED__HEARTBEAT_INTERVAL_SECS
+              value: "42"
+      - lengthEqual: *oneContainer
+      - notExists: *noInitContainers
+
+  - it: turns configSecrets into a secretKeyRef env var
+    template: deployment.yaml
+    set:
+      configSecrets:
+        cache.redis.password:
+          secretName: redis-auth
+          key: password
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_CACHE__REDIS__PASSWORD")]
+          value:
+            name: AISIX_CACHE__REDIS__PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: redis-auth
+                key: password
+
+  - it: renders no envFrom by default
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: aisix
+      - notExists:
+          path: spec.template.spec.containers[0].envFrom
+
+  - it: imports every key of extraEnvVarsSecret through envFrom
+    template: deployment.yaml
+    set:
+      extraEnvVarsSecret: gateway-env
+    asserts:
+      - equal: &envFromSecret
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - secretRef:
+                name: gateway-env
+
+  - it: renders extraEnvVarsCM before extraEnvVarsSecret, so the Secret wins a repeated key
+    template: deployment.yaml
+    set:
+      extraEnvVarsCM: gateway-env
+      extraEnvVarsSecret: gateway-env-secret
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: gateway-env
+            - secretRef:
+                name: gateway-env-secret
+
+  - it: still renders extraEnvVars entries alongside an envFrom Secret
+    template: deployment.yaml
+    set:
+      extraEnvVarsSecret: gateway-env
+      extraEnvVars:
+        - name: TZ
+          value: UTC
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name == "TZ")]
+          value:
+            name: TZ
+            value: UTC
+      - equal: *envFromSecret

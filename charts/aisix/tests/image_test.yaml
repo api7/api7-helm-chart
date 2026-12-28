@@ -1,0 +1,53 @@
+suite: gateway image
+release:
+  name: ci
+# Fixed here so a release does not have to edit the expected tags.
+chart:
+  appVersion: 9.8.7
+values:
+  - ../ci/default-values.yaml
+tests:
+  - it: uses the appVersion tag by default
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: docker.io/api7/aisix:9.8.7
+
+  - it: appends -fips to the appVersion tag with image.fips
+    template: deployment.yaml
+    set:
+      image.fips: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: docker.io/api7/aisix:9.8.7-fips
+
+  - it: appends -fips to a set image.tag
+    template: deployment.yaml
+    set:
+      image.fips: true
+      image.tag: 1.2.3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: docker.io/api7/aisix:1.2.3-fips
+
+  - it: puts -fips before a pinned digest
+    template: deployment.yaml
+    set:
+      image.fips: true
+      image.tag: 1.2.3@sha256:abc
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: docker.io/api7/aisix:1.2.3-fips@sha256:abc
+
+  - it: leaves a pinned digest alone without image.fips
+    template: deployment.yaml
+    set:
+      image.tag: 1.2.3@sha256:abc
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: docker.io/api7/aisix:1.2.3@sha256:abc

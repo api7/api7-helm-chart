@@ -1,0 +1,205 @@
+suite: autoscaling and resource requests
+release:
+  name: ci
+values:
+  - ../ci/default-values.yaml
+tests:
+  - it: sets no resources by default
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: aisix
+      - notExists:
+          path: spec.template.spec.containers[0].resources
+
+  # Utilization is measured against the request, so without one the autoscaler
+  # never scales.
+  - it: refuses a CPU-utilization HPA without resources.requests.cpu
+    set:
+      autoscaling.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: autoscaling.targetCPUUtilizationPercentage requires resources.requests.cpu
+
+  - it: refuses a memory-utilization HPA without resources.requests.memory
+    set:
+      autoscaling.enabled: true
+      autoscaling.targetCPUUtilizationPercentage: null
+      autoscaling.targetMemoryUtilizationPercentage: 80
+      resources.requests.cpu: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: autoscaling.targetMemoryUtilizationPercentage requires resources.requests.memory
+
+  - it: renders an HPA once the matching requests are set
+    set:
+      autoscaling.enabled: true
+      autoscaling.targetMemoryUtilizationPercentage: 80
+      resources.requests.cpu: 1
+      resources.requests.memory: 1Gi
+    asserts:
+      - notFailedTemplate: {}
+      - template: hpa.yaml
+        isKind:
+          of: HorizontalPodAutoscaler
+
+  - it: needs no requests for an HPA with only extraMetrics
+    set:
+      autoscaling.enabled: true
+      autoscaling.targetCPUUtilizationPercentage: null
+      autoscaling.extraMetrics:
+        - type: Pods
+          pods:
+            metric:
+              name: aisix_llm_requests_per_second
+            target:
+              type: AverageValue
+              averageValue: "10"
+    asserts:
+      - notFailedTemplate: {}
+      - template: hpa.yaml
+        isKind:
+          of: HorizontalPodAutoscaler
+
+  - it: refuses a CPU-utilization Resource metric in extraMetrics without resources.requests.cpu
+    set:
+      autoscaling.enabled: true
+      autoscaling.targetCPUUtilizationPercentage: null
+      autoscaling.extraMetrics:
+        - type: Resource
+          resource:
+            name: cpu
+            target:
+              type: Utilization
+              averageUtilization: 70
+    asserts:
+      - failedTemplate:
+          errorPattern: an autoscaling.extraMetrics Resource cpu metric with target type Utilization requires resources.requests.cpu
+
+  - it: refuses a memory-utilization ContainerResource metric in extraMetrics without resources.requests.memory
+    set:
+      autoscaling.enabled: true
+      autoscaling.targetCPUUtilizationPercentage: null
+      autoscaling.extraMetrics:
+        - type: ContainerResource
+          containerResource:
+            name: memory
+            container: aisix
+            target:
+              type: Utilization
+              averageUtilization: 70
+    asserts:
+      - failedTemplate:
+          errorPattern: an autoscaling.extraMetrics ContainerResource memory metric with target type Utilization requires resources.requests.memory
+
+  - it: refuses a KEDA cpu Utilization trigger without resources.requests.cpu
+    set:
+      keda.enabled: true
+      keda.triggers:
+        - type: cpu
+          metricType: Utilization
+          metadata:
+            value: "60"
+    asserts:
+      - failedTemplate: &kedaCPURefused
+          errorPattern: a keda.triggers cpu trigger with metricType Utilization requires resources.requests.cpu
+
+  - it: refuses a KEDA memory Utilization trigger without resources.requests.memory
+    set:
+      keda.enabled: true
+      keda.triggers:
+        - type: memory
+          metricType: Utilization
+          metadata:
+            value: "60"
+      resources.requests.cpu: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: a keda.triggers memory trigger with metricType Utilization requires resources.requests.memory
+
+  - it: counts a KEDA cpu trigger with metricType omitted as Utilization and refuses it
+    set:
+      keda.enabled: true
+      keda.triggers:
+        - type: cpu
+          metadata:
+            value: "60"
+    asserts:
+      - failedTemplate: *kedaCPURefused
+
+  - it: needs no request for a KEDA cpu AverageValue trigger
+    set: &kedaAverageValue
+      keda.enabled: true
+      keda.triggers:
+        - type: cpu
+          metricType: AverageValue
+          metadata:
+            value: 500m
+    asserts:
+      - notFailedTemplate: {}
+      - template: scaledobject.yaml
+        isKind:
+          of: ScaledObject
+
+  - it: keeps an explicit metricType on a KEDA cpu trigger
+    template: scaledobject.yaml
+    set: *kedaAverageValue
+    asserts:
+      - equal:
+          path: spec.triggers[0].metricType
+          value: AverageValue
+
+  # KEDA refuses a resource trigger without a metricType.
+  - it: renders metricType Utilization for a KEDA cpu trigger that omits it
+    template: scaledobject.yaml
+    set:
+      keda.enabled: true
+      keda.triggers:
+        - type: cpu
+          metadata:
+            value: "60"
+      resources.requests.cpu: 1
+    asserts:
+      - equal:
+          path: spec.triggers[0].metricType
+          value: Utilization
+
+  - it: renders KEDA cpu and memory triggers once the requests are set, with string metadata values
+    template: scaledobject.yaml
+    set:
+      keda.enabled: true
+      keda.triggers:
+        - type: cpu
+          metadata:
+            value: "60"
+        - type: memory
+          metadata:
+            value: "60"
+      resources.requests.cpu: 1
+      resources.requests.memory: 1Gi
+    asserts:
+      - lengthEqual:
+          path: spec.triggers
+          count: 2
+      - equal:
+          path: spec.triggers[0].metadata.value
+          value: "60"
+      - equal:
+          path: spec.triggers[1].metadata.value
+          value: "60"
+
+  - it: needs no request for a KEDA prometheus trigger
+    set:
+      keda.enabled: true
+      keda.triggers:
+        - type: prometheus
+          metadata:
+            serverAddress: http://p:9090
+            query: up
+            threshold: "1"
+    asserts:
+      - notFailedTemplate: {}
+      - template: scaledobject.yaml
+        isKind:
+          of: ScaledObject

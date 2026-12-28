@@ -59,7 +59,7 @@ jobs:
           helm dependency build charts/gateway
 
       - name: Run unit tests
-        run: helm unittest charts/gateway --file "tests/**/*_test.yaml"
+        run: helm unittest charts/gateway charts/aisix --file "tests/**/*_test.yaml"
 
   helm:
     name: Helm chart
@@ -94,9 +94,6 @@ jobs:
         run: |
           python3 -c 'import yaml' 2>/dev/null || sudo apt-get install -y python3-yaml
           python3 .github/scripts/check-aisix-config-drift.py
-
-      - name: Check aisix chart renders
-        run: bash .github/scripts/aisix-render-checks.sh
 
       - name: Boot the aisix gateway on the chart-rendered config
         run: bash .github/scripts/aisix-config-boot.sh

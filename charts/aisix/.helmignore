@@ -14,3 +14,5 @@
 .vscode/
 README.md.gotmpl
 ci/
+# helm-unittest suites
+/tests/
