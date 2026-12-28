@@ -17,29 +17,29 @@ tests:
         rateLimit.redis: {existingSecret: *name, existingSecretKey: &key true}
         configSecrets:
           cache.redis.password: {secretName: *name, key: *key}
-        serviceAccount: {name: *name, annotations: {id: *key}}
+        serviceAccount: {name: *name, annotations: {id: *key, text: *name}}
         extraEnvVars:
           - &plain {name: PLAIN, value: *key}
           - &secret {name: SECRET, valueFrom: {secretKeyRef: {name: *name, key: *key}}}
           - &config {name: CONFIG, valueFrom: {configMapKeyRef: {name: *name, key: *key}}}
         extraEnvVarsSecret: *name
         extraEnvVarsCM: *name
-        annotations: {id: *key}
-        podAnnotations: {id: *key}
-        podLabels: {id: *key}
-        nodeSelector: {id: *key}
+        annotations: {id: *key, text: *name}
+        podAnnotations: {id: *key, text: *name}
+        podLabels: {id: *key, text: *name}
+        nodeSelector: {id: *key, text: *name}
         priorityClassName: *name
-        service.annotations: {id: *key}
-        metrics.service.annotations: {id: *key}
-        metrics.serviceMonitor: {enabled: true, namespace: *name, labels: {id: *key}}
+        service.annotations: {id: *key, text: *name}
+        metrics.service.annotations: {id: *key, text: *name}
+        metrics.serviceMonitor: {enabled: true, namespace: *name, labels: {id: *key, text: *name}}
         listeners:
           - {name: https, containerPort: 3443, servicePort: 443, tls: {secretName: *name}}
         keda.enabled: true
-        keda.annotations: {id: *key}
+        keda.annotations: {id: *key, text: *name}
         keda.triggers:
           - type: prometheus
             name: false
-            metadata: {threshold: *key}
+            metadata: {threshold: *key, text: *name}
             authenticationRef: {name: *name}
       controlPlane.enabled: true
       controlPlane.baseURL: https://cp.example.com:7944
@@ -70,16 +70,12 @@ tests:
       - notMatchRegex:
           path: $.spec.triggers[*].metadata[*]~
           pattern: *yamlBool
-      # A map or list rendered as a scalar or null has no entries for the paths above.
+      # A map rendered as a scalar or null has no entries for the paths above.
       # The selector skips the templates that render no manifest.
       - isType:
           path: $..['labels','annotations','matchLabels','nodeSelector','stringData','metadata']
           type: map[string]interface {}
         documentSelector: {path: metadata, matchMany: true, skipEmptyTemplates: true}
-      - isType:
-          path: spec.namespaceSelector.matchNames
-          type: "[]interface {}"
-        template: servicemonitor.yaml
 
   - it: "control plane: the pod names them as written (the number 20261225 and the boolean true)"
     template: deployment.yaml
@@ -93,7 +89,7 @@ tests:
           value: *wantName
       - equal:
           path: spec.template.spec.nodeSelector
-          value: {id: &wantKey "true"}
+          value: {id: &wantKey "true", text: *wantName}
       - equal:
           path: spec.template.spec.containers[0].envFrom
           value: [{configMapRef: {name: *wantName}}, {secretRef: {name: *wantName}}]
@@ -133,13 +129,16 @@ tests:
               - {key: *wantKey, path: key.pem}
               - {key: *wantKey, path: ca.pem}
 
-  - it: "control plane: the ServiceMonitor is in the namespace as written (the number 20261225 and the boolean true)"
+  - it: "control plane: the ServiceMonitor names its namespaces as written (the number 20261225 and the boolean true)"
     template: servicemonitor.yaml
     set: *controlPlane
     asserts:
       - equal:
           path: metadata.namespace
           value: *wantName
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value: [NAMESPACE]
 
   # AISIX_MANAGED__CP_*_PEM in extraEnvVars selects the wiring that reads the bundle from
   # environment variables.
@@ -174,7 +173,7 @@ tests:
       admin.existingSecret: *name
       admin.existingSecretKey: *key
       admin.tls.secretName: *name
-      admin.service.annotations: {id: *key}
+      admin.service.annotations: {id: *key, text: *name}
     asserts: *allStrings
 
   - it: "standalone: the pod names them as written (the number 20261225 and the boolean true)"
@@ -230,29 +229,29 @@ tests:
         rateLimit.redis: {existingSecret: *name, existingSecretKey: &key 20261225}
         configSecrets:
           cache.redis.password: {secretName: *name, key: *key}
-        serviceAccount: {name: *name, annotations: {id: *key}}
+        serviceAccount: {name: *name, annotations: {id: *key, text: *name}}
         extraEnvVars:
           - &plain {name: PLAIN, value: *key}
           - &secret {name: SECRET, valueFrom: {secretKeyRef: {name: *name, key: *key}}}
           - &config {name: CONFIG, valueFrom: {configMapKeyRef: {name: *name, key: *key}}}
         extraEnvVarsSecret: *name
         extraEnvVarsCM: *name
-        annotations: {id: *key}
-        podAnnotations: {id: *key}
-        podLabels: {id: *key}
-        nodeSelector: {id: *key}
+        annotations: {id: *key, text: *name}
+        podAnnotations: {id: *key, text: *name}
+        podLabels: {id: *key, text: *name}
+        nodeSelector: {id: *key, text: *name}
         priorityClassName: *name
-        service.annotations: {id: *key}
-        metrics.service.annotations: {id: *key}
-        metrics.serviceMonitor: {enabled: true, namespace: *name, labels: {id: *key}}
+        service.annotations: {id: *key, text: *name}
+        metrics.service.annotations: {id: *key, text: *name}
+        metrics.serviceMonitor: {enabled: true, namespace: *name, labels: {id: *key, text: *name}}
         listeners:
           - {name: https, containerPort: 3443, servicePort: 443, tls: {secretName: *name}}
         keda.enabled: true
-        keda.annotations: {id: *key}
+        keda.annotations: {id: *key, text: *name}
         keda.triggers:
           - type: prometheus
             name: false
-            metadata: {threshold: *key}
+            metadata: {threshold: *key, text: *name}
             authenticationRef: {name: *name}
       controlPlane.enabled: true
       controlPlane.baseURL: https://cp.example.com:7944
@@ -271,7 +270,7 @@ tests:
           value: *wantName
       - equal:
           path: spec.template.spec.nodeSelector
-          value: {id: &wantKey "20261225"}
+          value: {id: &wantKey "20261225", text: *wantName}
       - equal:
           path: spec.template.spec.containers[0].envFrom
           value: [{configMapRef: {name: *wantName}}, {secretRef: {name: *wantName}}]
@@ -311,13 +310,16 @@ tests:
               - {key: *wantKey, path: key.pem}
               - {key: *wantKey, path: ca.pem}
 
-  - it: "control plane: the ServiceMonitor is in the namespace as written (the string null and the number 20261225)"
+  - it: "control plane: the ServiceMonitor names its namespaces as written (the string null and the number 20261225)"
     template: servicemonitor.yaml
     set: *controlPlane
     asserts:
       - equal:
           path: metadata.namespace
           value: *wantName
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value: [NAMESPACE]
 
   # AISIX_MANAGED__CP_*_PEM in extraEnvVars selects the wiring that reads the bundle from
   # environment variables.
@@ -352,7 +354,7 @@ tests:
       admin.existingSecret: *name
       admin.existingSecretKey: *key
       admin.tls.secretName: *name
-      admin.service.annotations: {id: *key}
+      admin.service.annotations: {id: *key, text: *name}
     asserts: *allStrings
 
   - it: "standalone: the pod names them as written (the string null and the number 20261225)"
@@ -409,7 +411,7 @@ tests:
       fullnameOverride: "789"
       controlPlane.enabled: true
       controlPlane.baseURL: https://cp.example.com:7944
-      controlPlane.certificate: {cert: c, key: k, ca: a, certKey: "1", keyKey: "true", caKey: "null"}
+      controlPlane.certificate: {cert: c, key: k, ca: a, certKey: 20261225, keyKey: 20261226, caKey: 20261227}
       podDisruptionBudget.enabled: true
       autoscaling.enabled: true
       resources.requests.cpu: "1"
@@ -426,6 +428,18 @@ tests:
       keda.triggers: [{type: cpu, metadata: {value: "80"}}]
     asserts: *allStrings
 
+  - it: keeps the Secrets made from inline values strings
+    release: *numericRelease
+    set:
+      <<: *numericNames
+      controlPlane.enabled: false
+      standalone.resources: {_format_version: "1"}
+      rateLimit.backend: redis
+      rateLimit.redis.url: redis://redis:6379
+      admin.enabled: true
+      admin.keys: ["20261225"]
+    asserts: *allStrings
+
   - it: stores the bundle under the keys as written
     template: secret.yaml
     release: *numericRelease
@@ -433,7 +447,7 @@ tests:
     asserts:
       - equal:
           path: stringData
-          value: {"1": c, "true": k, "null": a}
+          value: {"20261225": c, "20261226": k, "20261227": a}
 
   - it: keeps a listener named like a boolean a string in the pod and the Service
     set:
