@@ -277,9 +277,6 @@ config:
       # `x-request-id` only when no proxy in front stamps it
       accept_headers:
         - x-aisix-request-id
-    # -- (bool) Thread-per-core serving topology. Null uses the gateway default (on
-    # for Linux)
-    thread_per_core: null
     # -- (int) Worker count. No default: null uses the gateway default, every CPU
     # the process sees — the node's, unless a CPU limit caps it. Also sizes the
     # token-estimate pool: one thread per worker, each holding one tokenizer
