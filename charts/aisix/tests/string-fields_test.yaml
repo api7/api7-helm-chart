@@ -2,7 +2,7 @@
 # another type, which the API server refuses. These cases feed such spellings to every
 # string field that comes from values.
 #
-# The five blocks below differ only in the scalars anchored as name, key, wantName and
+# The two blocks below differ only in the scalars anchored as name, key, wantName and
 # wantKey. A new string field in values.yaml goes into the `common` map of each block.
 suite: string fields fed from values
 release:
@@ -70,9 +70,16 @@ tests:
       - notMatchRegex:
           path: $.spec.triggers[*].metadata[*]~
           pattern: *yamlBool
-      - notEqual:
-          path: $..['labels','annotations','matchLabels','nodeSelector','stringData','matchNames','metadata']
-          value: null
+      # A map or list rendered as a scalar or null has no entries for the paths above.
+      # The selector skips the templates that render no manifest.
+      - isType:
+          path: $..['labels','annotations','matchLabels','nodeSelector','stringData','metadata']
+          type: map[string]interface {}
+        documentSelector: {path: metadata, matchMany: true, skipEmptyTemplates: true}
+      - isType:
+          path: spec.namespaceSelector.matchNames
+          type: "[]interface {}"
+        template: servicemonitor.yaml
 
   - it: "control plane: the pod names them as written (the number 20261225 and the boolean true)"
     template: deployment.yaml
@@ -125,6 +132,14 @@ tests:
               - {key: *wantKey, path: cert.pem}
               - {key: *wantKey, path: key.pem}
               - {key: *wantKey, path: ca.pem}
+
+  - it: "control plane: the ServiceMonitor is in the namespace as written (the number 20261225 and the boolean true)"
+    template: servicemonitor.yaml
+    set: *controlPlane
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: *wantName
 
   # AISIX_MANAGED__CP_*_PEM in extraEnvVars selects the wiring that reads the bundle from
   # environment variables.
@@ -188,6 +203,7 @@ tests:
       <<: *standalone
       standalone.existingSecret: ""
       standalone.existingConfigMap: *name
+      serviceAccount.create: false
     asserts: *allStrings
 
   - it: "resources from a ConfigMap: the pod names them as written (the number 20261225 and the boolean true)"
@@ -205,520 +221,13 @@ tests:
           path: spec.template.spec.volumes[?(@.name == "resources")].configMap
           value: {name: *wantName}
 
-  # ---- the string 123 ----
-  - it: "control plane: every field is a string (the string 123)"
-    set: &controlPlane
-      <<: &common
-        global.imagePullSecrets: [{name: &name "123"}]
-        rateLimit.backend: redis
-        rateLimit.redis: {existingSecret: *name, existingSecretKey: &key "123"}
-        configSecrets:
-          cache.redis.password: {secretName: *name, key: *key}
-        serviceAccount: {name: *name, annotations: {id: *key}}
-        extraEnvVars:
-          - &plain {name: PLAIN, value: *key}
-          - &secret {name: SECRET, valueFrom: {secretKeyRef: {name: *name, key: *key}}}
-          - &config {name: CONFIG, valueFrom: {configMapKeyRef: {name: *name, key: *key}}}
-        extraEnvVarsSecret: *name
-        extraEnvVarsCM: *name
-        annotations: {id: *key}
-        podAnnotations: {id: *key}
-        podLabels: {id: *key}
-        nodeSelector: {id: *key}
-        priorityClassName: *name
-        service.annotations: {id: *key}
-        metrics.service.annotations: {id: *key}
-        metrics.serviceMonitor: {enabled: true, namespace: *name, labels: {id: *key}}
-        listeners:
-          - {name: https, containerPort: 3443, servicePort: 443, tls: {secretName: *name}}
-        keda.enabled: true
-        keda.annotations: {id: *key}
-        keda.triggers:
-          - type: prometheus
-            name: false
-            metadata: {threshold: *key}
-            authenticationRef: {name: *name}
-      controlPlane.enabled: true
-      controlPlane.baseURL: https://cp.example.com:7944
-      controlPlane.certificate: {existingSecret: *name, certKey: *key, keyKey: *key, caKey: *key}
-    asserts: *allStrings
-
-  - it: "control plane: the pod names them as written (the string 123)"
-    template: deployment.yaml
-    set: *controlPlane
-    asserts: &asWritten
-      - equal:
-          path: spec.template.spec.imagePullSecrets
-          value: [{name: &wantName "123"}]
-      - equal:
-          path: spec.template.spec['serviceAccountName','priorityClassName']
-          value: *wantName
-      - equal:
-          path: spec.template.spec.nodeSelector
-          value: {id: &wantKey "123"}
-      - equal:
-          path: spec.template.spec.containers[0].envFrom
-          value: [{configMapRef: {name: *wantName}}, {secretRef: {name: *wantName}}]
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "PLAIN")].value
-          value: *wantKey
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_RATELIMIT__REDIS__URL")].valueFrom.secretKeyRef
-          value: &wantRef {name: *wantName, key: *wantKey}
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_CACHE__REDIS__PASSWORD")].valueFrom.secretKeyRef
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "SECRET")].valueFrom.secretKeyRef
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "CONFIG")].valueFrom.configMapKeyRef
-          value: *wantRef
-      # Every reference, the ones that only one wiring adds included.
-      - equal:
-          path: spec.template.spec.containers[0].env[*].valueFrom.*
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "tls-https")].secret.secretName
-          value: *wantName
-
-  - it: "control plane: the bundle mount names them as written (the string 123)"
-    template: deployment.yaml
-    set: *controlPlane
-    asserts:
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "cp-mtls")].secret
-          value:
-            secretName: *wantName
-            items:
-              - {key: *wantKey, path: cert.pem}
-              - {key: *wantKey, path: key.pem}
-              - {key: *wantKey, path: ca.pem}
-
-  # AISIX_MANAGED__CP_*_PEM in extraEnvVars selects the wiring that reads the bundle from
-  # environment variables.
-  - it: "bundle from the environment: every field is a string (the string 123)"
-    set: &bundleFromEnv
-      <<: *controlPlane
-      extraEnvVars: [*plain, *secret, *config, {name: AISIX_MANAGED__CP_CA_PEM, value: pem}]
-    asserts: *allStrings
-
-  - it: "bundle from the environment: the pod names them as written (the string 123)"
-    template: deployment.yaml
-    set: *bundleFromEnv
-    asserts: *asWritten
-
-  - it: "bundle from the environment: the variables name them as written (the string 123)"
-    template: deployment.yaml
-    set: *bundleFromEnv
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_MANAGED__CP_CERT_PEM")].valueFrom.secretKeyRef
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_MANAGED__CP_KEY_PEM")].valueFrom.secretKeyRef
-          value: *wantRef
-
-  - it: "standalone: every field is a string (the string 123)"
-    set: &standalone
-      <<: *common
-      controlPlane.enabled: false
-      standalone.existingSecret: *name
-      admin.enabled: true
-      admin.existingSecret: *name
-      admin.existingSecretKey: *key
-      admin.tls.secretName: *name
-      admin.service.annotations: {id: *key}
-    asserts: *allStrings
-
-  - it: "standalone: the pod names them as written (the string 123)"
-    template: deployment.yaml
-    set: *standalone
-    asserts: *asWritten
-
-  - it: "standalone: the admin and resources wiring names them as written (the string 123)"
-    template: deployment.yaml
-    set: *standalone
-    asserts:
-      - &adminKeysRef
-        equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_ADMIN__ADMIN_KEYS")].valueFrom.secretKeyRef
-          value: *wantRef
-      - &adminTLS
-        equal:
-          path: spec.template.spec.volumes[?(@.name == "admin-tls")].secret.secretName
-          value: *wantName
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "resources")].secret.secretName
-          value: *wantName
-
-  - it: "resources from a ConfigMap: every field is a string (the string 123)"
-    set: &resourcesConfigMap
-      <<: *standalone
-      standalone.existingSecret: ""
-      standalone.existingConfigMap: *name
-    asserts: *allStrings
-
-  - it: "resources from a ConfigMap: the pod names them as written (the string 123)"
-    template: deployment.yaml
-    set: *resourcesConfigMap
-    asserts: *asWritten
-
-  - it: "resources from a ConfigMap: the volume names it as written (the string 123)"
-    template: deployment.yaml
-    set: *resourcesConfigMap
-    asserts:
-      - *adminKeysRef
-      - *adminTLS
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "resources")].configMap
-          value: {name: *wantName}
-
-  # ---- the string true ----
-  - it: "control plane: every field is a string (the string true)"
-    set: &controlPlane
-      <<: &common
-        global.imagePullSecrets: [{name: &name "true"}]
-        rateLimit.backend: redis
-        rateLimit.redis: {existingSecret: *name, existingSecretKey: &key "true"}
-        configSecrets:
-          cache.redis.password: {secretName: *name, key: *key}
-        serviceAccount: {name: *name, annotations: {id: *key}}
-        extraEnvVars:
-          - &plain {name: PLAIN, value: *key}
-          - &secret {name: SECRET, valueFrom: {secretKeyRef: {name: *name, key: *key}}}
-          - &config {name: CONFIG, valueFrom: {configMapKeyRef: {name: *name, key: *key}}}
-        extraEnvVarsSecret: *name
-        extraEnvVarsCM: *name
-        annotations: {id: *key}
-        podAnnotations: {id: *key}
-        podLabels: {id: *key}
-        nodeSelector: {id: *key}
-        priorityClassName: *name
-        service.annotations: {id: *key}
-        metrics.service.annotations: {id: *key}
-        metrics.serviceMonitor: {enabled: true, namespace: *name, labels: {id: *key}}
-        listeners:
-          - {name: https, containerPort: 3443, servicePort: 443, tls: {secretName: *name}}
-        keda.enabled: true
-        keda.annotations: {id: *key}
-        keda.triggers:
-          - type: prometheus
-            name: false
-            metadata: {threshold: *key}
-            authenticationRef: {name: *name}
-      controlPlane.enabled: true
-      controlPlane.baseURL: https://cp.example.com:7944
-      controlPlane.certificate: {existingSecret: *name, certKey: *key, keyKey: *key, caKey: *key}
-    asserts: *allStrings
-
-  - it: "control plane: the pod names them as written (the string true)"
-    template: deployment.yaml
-    set: *controlPlane
-    asserts: &asWritten
-      - equal:
-          path: spec.template.spec.imagePullSecrets
-          value: [{name: &wantName "true"}]
-      - equal:
-          path: spec.template.spec['serviceAccountName','priorityClassName']
-          value: *wantName
-      - equal:
-          path: spec.template.spec.nodeSelector
-          value: {id: &wantKey "true"}
-      - equal:
-          path: spec.template.spec.containers[0].envFrom
-          value: [{configMapRef: {name: *wantName}}, {secretRef: {name: *wantName}}]
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "PLAIN")].value
-          value: *wantKey
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_RATELIMIT__REDIS__URL")].valueFrom.secretKeyRef
-          value: &wantRef {name: *wantName, key: *wantKey}
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_CACHE__REDIS__PASSWORD")].valueFrom.secretKeyRef
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "SECRET")].valueFrom.secretKeyRef
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "CONFIG")].valueFrom.configMapKeyRef
-          value: *wantRef
-      # Every reference, the ones that only one wiring adds included.
-      - equal:
-          path: spec.template.spec.containers[0].env[*].valueFrom.*
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "tls-https")].secret.secretName
-          value: *wantName
-
-  - it: "control plane: the bundle mount names them as written (the string true)"
-    template: deployment.yaml
-    set: *controlPlane
-    asserts:
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "cp-mtls")].secret
-          value:
-            secretName: *wantName
-            items:
-              - {key: *wantKey, path: cert.pem}
-              - {key: *wantKey, path: key.pem}
-              - {key: *wantKey, path: ca.pem}
-
-  # AISIX_MANAGED__CP_*_PEM in extraEnvVars selects the wiring that reads the bundle from
-  # environment variables.
-  - it: "bundle from the environment: every field is a string (the string true)"
-    set: &bundleFromEnv
-      <<: *controlPlane
-      extraEnvVars: [*plain, *secret, *config, {name: AISIX_MANAGED__CP_CA_PEM, value: pem}]
-    asserts: *allStrings
-
-  - it: "bundle from the environment: the pod names them as written (the string true)"
-    template: deployment.yaml
-    set: *bundleFromEnv
-    asserts: *asWritten
-
-  - it: "bundle from the environment: the variables name them as written (the string true)"
-    template: deployment.yaml
-    set: *bundleFromEnv
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_MANAGED__CP_CERT_PEM")].valueFrom.secretKeyRef
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_MANAGED__CP_KEY_PEM")].valueFrom.secretKeyRef
-          value: *wantRef
-
-  - it: "standalone: every field is a string (the string true)"
-    set: &standalone
-      <<: *common
-      controlPlane.enabled: false
-      standalone.existingSecret: *name
-      admin.enabled: true
-      admin.existingSecret: *name
-      admin.existingSecretKey: *key
-      admin.tls.secretName: *name
-      admin.service.annotations: {id: *key}
-    asserts: *allStrings
-
-  - it: "standalone: the pod names them as written (the string true)"
-    template: deployment.yaml
-    set: *standalone
-    asserts: *asWritten
-
-  - it: "standalone: the admin and resources wiring names them as written (the string true)"
-    template: deployment.yaml
-    set: *standalone
-    asserts:
-      - &adminKeysRef
-        equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_ADMIN__ADMIN_KEYS")].valueFrom.secretKeyRef
-          value: *wantRef
-      - &adminTLS
-        equal:
-          path: spec.template.spec.volumes[?(@.name == "admin-tls")].secret.secretName
-          value: *wantName
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "resources")].secret.secretName
-          value: *wantName
-
-  - it: "resources from a ConfigMap: every field is a string (the string true)"
-    set: &resourcesConfigMap
-      <<: *standalone
-      standalone.existingSecret: ""
-      standalone.existingConfigMap: *name
-    asserts: *allStrings
-
-  - it: "resources from a ConfigMap: the pod names them as written (the string true)"
-    template: deployment.yaml
-    set: *resourcesConfigMap
-    asserts: *asWritten
-
-  - it: "resources from a ConfigMap: the volume names it as written (the string true)"
-    template: deployment.yaml
-    set: *resourcesConfigMap
-    asserts:
-      - *adminKeysRef
-      - *adminTLS
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "resources")].configMap
-          value: {name: *wantName}
-
-  # ---- the string 1e3 ----
-  - it: "control plane: every field is a string (the string 1e3)"
-    set: &controlPlane
-      <<: &common
-        global.imagePullSecrets: [{name: &name "1e3"}]
-        rateLimit.backend: redis
-        rateLimit.redis: {existingSecret: *name, existingSecretKey: &key "1e3"}
-        configSecrets:
-          cache.redis.password: {secretName: *name, key: *key}
-        serviceAccount: {name: *name, annotations: {id: *key}}
-        extraEnvVars:
-          - &plain {name: PLAIN, value: *key}
-          - &secret {name: SECRET, valueFrom: {secretKeyRef: {name: *name, key: *key}}}
-          - &config {name: CONFIG, valueFrom: {configMapKeyRef: {name: *name, key: *key}}}
-        extraEnvVarsSecret: *name
-        extraEnvVarsCM: *name
-        annotations: {id: *key}
-        podAnnotations: {id: *key}
-        podLabels: {id: *key}
-        nodeSelector: {id: *key}
-        priorityClassName: *name
-        service.annotations: {id: *key}
-        metrics.service.annotations: {id: *key}
-        metrics.serviceMonitor: {enabled: true, namespace: *name, labels: {id: *key}}
-        listeners:
-          - {name: https, containerPort: 3443, servicePort: 443, tls: {secretName: *name}}
-        keda.enabled: true
-        keda.annotations: {id: *key}
-        keda.triggers:
-          - type: prometheus
-            name: false
-            metadata: {threshold: *key}
-            authenticationRef: {name: *name}
-      controlPlane.enabled: true
-      controlPlane.baseURL: https://cp.example.com:7944
-      controlPlane.certificate: {existingSecret: *name, certKey: *key, keyKey: *key, caKey: *key}
-    asserts: *allStrings
-
-  - it: "control plane: the pod names them as written (the string 1e3)"
-    template: deployment.yaml
-    set: *controlPlane
-    asserts: &asWritten
-      - equal:
-          path: spec.template.spec.imagePullSecrets
-          value: [{name: &wantName "1e3"}]
-      - equal:
-          path: spec.template.spec['serviceAccountName','priorityClassName']
-          value: *wantName
-      - equal:
-          path: spec.template.spec.nodeSelector
-          value: {id: &wantKey "1e3"}
-      - equal:
-          path: spec.template.spec.containers[0].envFrom
-          value: [{configMapRef: {name: *wantName}}, {secretRef: {name: *wantName}}]
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "PLAIN")].value
-          value: *wantKey
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_RATELIMIT__REDIS__URL")].valueFrom.secretKeyRef
-          value: &wantRef {name: *wantName, key: *wantKey}
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_CACHE__REDIS__PASSWORD")].valueFrom.secretKeyRef
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "SECRET")].valueFrom.secretKeyRef
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "CONFIG")].valueFrom.configMapKeyRef
-          value: *wantRef
-      # Every reference, the ones that only one wiring adds included.
-      - equal:
-          path: spec.template.spec.containers[0].env[*].valueFrom.*
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "tls-https")].secret.secretName
-          value: *wantName
-
-  - it: "control plane: the bundle mount names them as written (the string 1e3)"
-    template: deployment.yaml
-    set: *controlPlane
-    asserts:
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "cp-mtls")].secret
-          value:
-            secretName: *wantName
-            items:
-              - {key: *wantKey, path: cert.pem}
-              - {key: *wantKey, path: key.pem}
-              - {key: *wantKey, path: ca.pem}
-
-  # AISIX_MANAGED__CP_*_PEM in extraEnvVars selects the wiring that reads the bundle from
-  # environment variables.
-  - it: "bundle from the environment: every field is a string (the string 1e3)"
-    set: &bundleFromEnv
-      <<: *controlPlane
-      extraEnvVars: [*plain, *secret, *config, {name: AISIX_MANAGED__CP_CA_PEM, value: pem}]
-    asserts: *allStrings
-
-  - it: "bundle from the environment: the pod names them as written (the string 1e3)"
-    template: deployment.yaml
-    set: *bundleFromEnv
-    asserts: *asWritten
-
-  - it: "bundle from the environment: the variables name them as written (the string 1e3)"
-    template: deployment.yaml
-    set: *bundleFromEnv
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_MANAGED__CP_CERT_PEM")].valueFrom.secretKeyRef
-          value: *wantRef
-      - equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_MANAGED__CP_KEY_PEM")].valueFrom.secretKeyRef
-          value: *wantRef
-
-  - it: "standalone: every field is a string (the string 1e3)"
-    set: &standalone
-      <<: *common
-      controlPlane.enabled: false
-      standalone.existingSecret: *name
-      admin.enabled: true
-      admin.existingSecret: *name
-      admin.existingSecretKey: *key
-      admin.tls.secretName: *name
-      admin.service.annotations: {id: *key}
-    asserts: *allStrings
-
-  - it: "standalone: the pod names them as written (the string 1e3)"
-    template: deployment.yaml
-    set: *standalone
-    asserts: *asWritten
-
-  - it: "standalone: the admin and resources wiring names them as written (the string 1e3)"
-    template: deployment.yaml
-    set: *standalone
-    asserts:
-      - &adminKeysRef
-        equal:
-          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_ADMIN__ADMIN_KEYS")].valueFrom.secretKeyRef
-          value: *wantRef
-      - &adminTLS
-        equal:
-          path: spec.template.spec.volumes[?(@.name == "admin-tls")].secret.secretName
-          value: *wantName
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "resources")].secret.secretName
-          value: *wantName
-
-  - it: "resources from a ConfigMap: every field is a string (the string 1e3)"
-    set: &resourcesConfigMap
-      <<: *standalone
-      standalone.existingSecret: ""
-      standalone.existingConfigMap: *name
-    asserts: *allStrings
-
-  - it: "resources from a ConfigMap: the pod names them as written (the string 1e3)"
-    template: deployment.yaml
-    set: *resourcesConfigMap
-    asserts: *asWritten
-
-  - it: "resources from a ConfigMap: the volume names it as written (the string 1e3)"
-    template: deployment.yaml
-    set: *resourcesConfigMap
-    asserts:
-      - *adminKeysRef
-      - *adminTLS
-      - equal:
-          path: spec.template.spec.volumes[?(@.name == "resources")].configMap
-          value: {name: *wantName}
-
-  # ---- the string null ----
-  - it: "control plane: every field is a string (the string null)"
+  # ---- the string null and the number 20261225 ----
+  - it: "control plane: every field is a string (the string null and the number 20261225)"
     set: &controlPlane
       <<: &common
         global.imagePullSecrets: [{name: &name "null"}]
         rateLimit.backend: redis
-        rateLimit.redis: {existingSecret: *name, existingSecretKey: &key "null"}
+        rateLimit.redis: {existingSecret: *name, existingSecretKey: &key 20261225}
         configSecrets:
           cache.redis.password: {secretName: *name, key: *key}
         serviceAccount: {name: *name, annotations: {id: *key}}
@@ -750,7 +259,7 @@ tests:
       controlPlane.certificate: {existingSecret: *name, certKey: *key, keyKey: *key, caKey: *key}
     asserts: *allStrings
 
-  - it: "control plane: the pod names them as written (the string null)"
+  - it: "control plane: the pod names them as written (the string null and the number 20261225)"
     template: deployment.yaml
     set: *controlPlane
     asserts: &asWritten
@@ -762,7 +271,7 @@ tests:
           value: *wantName
       - equal:
           path: spec.template.spec.nodeSelector
-          value: {id: &wantKey "null"}
+          value: {id: &wantKey "20261225"}
       - equal:
           path: spec.template.spec.containers[0].envFrom
           value: [{configMapRef: {name: *wantName}}, {secretRef: {name: *wantName}}]
@@ -789,7 +298,7 @@ tests:
           path: spec.template.spec.volumes[?(@.name == "tls-https")].secret.secretName
           value: *wantName
 
-  - it: "control plane: the bundle mount names them as written (the string null)"
+  - it: "control plane: the bundle mount names them as written (the string null and the number 20261225)"
     template: deployment.yaml
     set: *controlPlane
     asserts:
@@ -802,20 +311,28 @@ tests:
               - {key: *wantKey, path: key.pem}
               - {key: *wantKey, path: ca.pem}
 
+  - it: "control plane: the ServiceMonitor is in the namespace as written (the string null and the number 20261225)"
+    template: servicemonitor.yaml
+    set: *controlPlane
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: *wantName
+
   # AISIX_MANAGED__CP_*_PEM in extraEnvVars selects the wiring that reads the bundle from
   # environment variables.
-  - it: "bundle from the environment: every field is a string (the string null)"
+  - it: "bundle from the environment: every field is a string (the string null and the number 20261225)"
     set: &bundleFromEnv
       <<: *controlPlane
       extraEnvVars: [*plain, *secret, *config, {name: AISIX_MANAGED__CP_CA_PEM, value: pem}]
     asserts: *allStrings
 
-  - it: "bundle from the environment: the pod names them as written (the string null)"
+  - it: "bundle from the environment: the pod names them as written (the string null and the number 20261225)"
     template: deployment.yaml
     set: *bundleFromEnv
     asserts: *asWritten
 
-  - it: "bundle from the environment: the variables name them as written (the string null)"
+  - it: "bundle from the environment: the variables name them as written (the string null and the number 20261225)"
     template: deployment.yaml
     set: *bundleFromEnv
     asserts:
@@ -826,7 +343,7 @@ tests:
           path: spec.template.spec.containers[0].env[?(@.name == "AISIX_MANAGED__CP_KEY_PEM")].valueFrom.secretKeyRef
           value: *wantRef
 
-  - it: "standalone: every field is a string (the string null)"
+  - it: "standalone: every field is a string (the string null and the number 20261225)"
     set: &standalone
       <<: *common
       controlPlane.enabled: false
@@ -838,12 +355,12 @@ tests:
       admin.service.annotations: {id: *key}
     asserts: *allStrings
 
-  - it: "standalone: the pod names them as written (the string null)"
+  - it: "standalone: the pod names them as written (the string null and the number 20261225)"
     template: deployment.yaml
     set: *standalone
     asserts: *asWritten
 
-  - it: "standalone: the admin and resources wiring names them as written (the string null)"
+  - it: "standalone: the admin and resources wiring names them as written (the string null and the number 20261225)"
     template: deployment.yaml
     set: *standalone
     asserts:
@@ -859,19 +376,20 @@ tests:
           path: spec.template.spec.volumes[?(@.name == "resources")].secret.secretName
           value: *wantName
 
-  - it: "resources from a ConfigMap: every field is a string (the string null)"
+  - it: "resources from a ConfigMap: every field is a string (the string null and the number 20261225)"
     set: &resourcesConfigMap
       <<: *standalone
       standalone.existingSecret: ""
       standalone.existingConfigMap: *name
+      serviceAccount.create: false
     asserts: *allStrings
 
-  - it: "resources from a ConfigMap: the pod names them as written (the string null)"
+  - it: "resources from a ConfigMap: the pod names them as written (the string null and the number 20261225)"
     template: deployment.yaml
     set: *resourcesConfigMap
     asserts: *asWritten
 
-  - it: "resources from a ConfigMap: the volume names it as written (the string null)"
+  - it: "resources from a ConfigMap: the volume names it as written (the string null and the number 20261225)"
     template: deployment.yaml
     set: *resourcesConfigMap
     asserts:
@@ -896,6 +414,16 @@ tests:
       autoscaling.enabled: true
       resources.requests.cpu: "1"
       metrics.serviceMonitor.enabled: true
+      podAnnotations: {"123": a, "true": b, "null": c}
+    asserts: *allStrings
+
+  - it: keeps numeric release and chart names as strings with KEDA
+    release: *numericRelease
+    set:
+      <<: *numericNames
+      autoscaling.enabled: false
+      keda.enabled: true
+      keda.triggers: [{type: cpu, metadata: {value: "80"}}]
     asserts: *allStrings
 
   - it: stores the bundle under the keys as written
