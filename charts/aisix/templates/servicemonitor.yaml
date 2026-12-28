@@ -2,18 +2,18 @@
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
-  name: {{ include "aisix.fullname" . }}
-  namespace: {{ .Values.metrics.serviceMonitor.namespace | default .Release.Namespace }}
+  name: {{ include "aisix.fullname" . | quote }}
+  namespace: {{ include "aisix.string" (.Values.metrics.serviceMonitor.namespace | default .Release.Namespace) | quote }}
   labels:
     {{- include "aisix.labels" . | nindent 4 }}
     {{- include "aisix.selectorLabels" . | nindent 4 }}
     {{- with .Values.metrics.serviceMonitor.labels }}
-    {{- toYaml . | nindent 4 }}
+    {{- include "aisix.stringMap" . | trim | nindent 4 }}
     {{- end }}
 spec:
   namespaceSelector:
     matchNames:
-      - {{ .Release.Namespace }}
+      - {{ .Release.Namespace | quote }}
   selector:
     matchLabels:
       {{- include "aisix.selectorLabels" . | nindent 6 }}

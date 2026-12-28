@@ -44,3 +44,13 @@ tests:
           pattern: has been deployed as ci-aisix\.
       - notMatchRegexRaw:
           pattern: not exposed
+
+  # A number from a values file is a float, which would print as 2.0261225e+07.
+  - it: names a Secret whose name is a number as written
+    template: NOTES.txt
+    set:
+      controlPlane.enabled: false
+      standalone.existingSecret: 20261225
+    asserts:
+      - matchRegexRaw:
+          pattern: \(from Secret 20261225\)

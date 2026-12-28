@@ -2,17 +2,17 @@
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
-  name: {{ include "aisix.fullname" . }}
+  name: {{ include "aisix.fullname" . | quote }}
   labels:
     {{- include "aisix.labels" . | nindent 4 }}
     {{- include "aisix.selectorLabels" . | nindent 4 }}
   {{- with .Values.keda.annotations }}
   annotations:
-    {{- toYaml . | nindent 4 }}
+    {{- include "aisix.stringMap" . | trim | nindent 4 }}
   {{- end }}
 spec:
   scaleTargetRef:
-    name: {{ include "aisix.fullname" . }}
+    name: {{ include "aisix.fullname" . | quote }}
   pollingInterval: {{ .Values.keda.pollingInterval }}
   cooldownPeriod: {{ .Values.keda.cooldownPeriod }}
   minReplicaCount: {{ .Values.keda.minReplicas }}
@@ -28,6 +28,14 @@ spec:
     {{- /* KEDA has no default metricType for a resource trigger and refuses one without it */}}
     {{- if and (has (toString .type) (list "cpu" "memory")) (not .metricType) }}
     {{- $_ := set $trigger "metricType" (dig "type" "" (.metadata | default dict) | default "Utilization") }}
+    {{- end }}
+    {{- with $trigger.metadata }}
+    {{- $_ := set $trigger "metadata" (include "aisix.stringMap" . | fromYaml) }}
+    {{- end }}
+    {{- range $ref := list $trigger ($trigger.authenticationRef | default dict) }}
+    {{- if not (kindIs "invalid" $ref.name) }}
+    {{- $_ := set $ref "name" (include "aisix.string" $ref.name) }}
+    {{- end }}
     {{- end }}
     {{- $triggers = append $triggers $trigger }}
     {{- end }}

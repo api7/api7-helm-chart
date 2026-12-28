@@ -1,13 +1,13 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "aisix.fullname" . }}
+  name: {{ include "aisix.fullname" . | quote }}
   labels:
     {{- include "aisix.labels" . | nindent 4 }}
     {{- include "aisix.selectorLabels" . | nindent 4 }}
   {{- with .Values.service.annotations }}
   annotations:
-    {{- toYaml . | nindent 4 }}
+    {{- include "aisix.stringMap" . | trim | nindent 4 }}
   {{- end }}
 spec:
   type: {{ .Values.service.type }}
@@ -17,9 +17,9 @@ spec:
   ports:
     {{- if .Values.listeners }}
     {{- range .Values.listeners }}
-    - name: {{ .name }}
+    - name: {{ include "aisix.string" .name | quote }}
       port: {{ .servicePort }}
-      targetPort: {{ .name }}
+      targetPort: {{ include "aisix.string" .name | quote }}
       protocol: TCP
       {{- if and .nodePort (ne (toString $.Values.service.type) "ClusterIP") }}
       nodePort: {{ .nodePort }}
