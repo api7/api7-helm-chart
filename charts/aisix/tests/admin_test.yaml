@@ -1,0 +1,199 @@
+# These suites declare no `templates`, so each case renders the whole chart, as an
+# install does: an error in any template fails it.
+suite: Admin API
+release:
+  name: ci
+values:
+  - ../ci/default-values.yaml
+  - ../ci/standalone-values.yaml
+tests:
+  - it: renders nothing for the Admin API by default
+    asserts:
+      - template: configmap.yaml
+        equal: &adminOff
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: admin
+          value:
+            enabled: false
+      - template: deployment.yaml
+        exists:
+          path: spec.template.spec.containers[0].ports[?(@.name == "metrics")]
+      - template: deployment.yaml
+        notExists:
+          path: spec.template.spec.containers[0].ports[?(@.name == "admin")]
+      - template: deployment.yaml
+        exists:
+          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_CONFIG_PATH")]
+      - template: deployment.yaml
+        notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_ADMIN__ADMIN_KEYS")]
+      # Every document of every template.
+      - notMatchRegex:
+          path: metadata.name
+          pattern: -admin$
+
+  - it: binds the port, reads the keys from the chart Secret and adds a ClusterIP Service when enabled
+    set: &adminOn
+      admin.enabled: true
+      admin.keys: [k1, k2]
+    asserts:
+      - template: configmap.yaml
+        equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: admin
+          value: &adminHTTP
+            enabled: true
+            addr: 0.0.0.0:3001
+      - template: configmap.yaml
+        notMatchRegex:
+          path: data["config.yaml"]
+          pattern: k1
+      - template: deployment.yaml
+        contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: admin
+            containerPort: 3001
+            protocol: TCP
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_ADMIN__ADMIN_KEYS")].valueFrom.secretKeyRef
+          value:
+            name: ci-aisix-admin
+            key: admin-keys
+      - template: secret.yaml
+        documentSelector:
+          path: metadata.name
+          value: ci-aisix-admin
+        equal:
+          path: stringData
+          value:
+            admin-keys: k1,k2
+      - template: service-admin.yaml
+        equal:
+          path: metadata.name
+          value: ci-aisix-admin
+      - template: service-admin.yaml
+        equal:
+          path: spec.type
+          value: ClusterIP
+      # The proxy Service must not publish the admin port.
+      - template: service.yaml
+        equal:
+          path: metadata.name
+          value: ci-aisix
+      - template: service.yaml
+        equal:
+          path: spec.ports
+          value:
+            - name: proxy
+              port: 80
+              targetPort: proxy
+              protocol: TCP
+
+  - it: reads existingSecret and renders no Secret of its own
+    set:
+      admin.enabled: true
+      admin.existingSecret: my-admin
+      admin.existingSecretKey: keys
+    asserts:
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].env[?(@.name == "AISIX_ADMIN__ADMIN_KEYS")].valueFrom.secretKeyRef
+          value:
+            name: my-admin
+            key: keys
+      # Every Secret of every template.
+      - documentSelector:
+          path: kind
+          value: Secret
+          matchMany: true
+        notMatchRegex:
+          path: metadata.name
+          pattern: -admin$
+
+  - it: serves TLS from admin.tls.secretName, mounted read-only where the file points
+    set:
+      <<: *adminOn
+      admin.tls.secretName: admin-cert
+    asserts:
+      - template: configmap.yaml
+        equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: admin.tls
+          value:
+            cert_file: /etc/aisix/admin-tls/tls.crt
+            key_file: /etc/aisix/admin-tls/tls.key
+      - template: deployment.yaml
+        contains:
+          path: spec.template.spec.volumes
+          content:
+            name: admin-tls
+            secret:
+              secretName: admin-cert
+      - template: deployment.yaml
+        contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: admin-tls
+            mountPath: /etc/aisix/admin-tls
+            readOnly: true
+
+  - it: ignores admin.tls while the Admin API is off
+    set:
+      admin.tls.secretName: admin-cert
+    asserts:
+      - template: configmap.yaml
+        equal: *adminOff
+      - template: deployment.yaml
+        exists: &configVolume
+          path: spec.template.spec.volumes[?(@.name == "config")]
+      - template: deployment.yaml
+        notExists: &adminTLSVolume
+          path: spec.template.spec.volumes[?(@.name == "admin-tls")]
+
+  # `helm upgrade --reuse-values` replaces the chart's defaults with the old
+  # release's values, so admin.tls can be missing altogether.
+  - it: renders plain HTTP for a release whose values predate admin.tls
+    set:
+      <<: *adminOn
+      admin.tls: null
+    asserts:
+      - template: configmap.yaml
+        equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: admin
+          value: *adminHTTP
+      - template: deployment.yaml
+        exists: *configVolume
+      - template: deployment.yaml
+        notExists: *adminTLSVolume
+
+  - it: refuses the Admin API without keys
+    set:
+      admin.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: admin.enabled requires admin keys
+
+  - it: refuses the Admin API with a control plane
+    set:
+      controlPlane.enabled: true
+      admin.enabled: true
+      admin.keys: [k1]
+    asserts:
+      - failedTemplate:
+          errorPattern: "admin.enabled requires controlPlane.enabled=false: a gateway connected to a control plane has no Admin API"
+
+  # The gateway reads the list comma-separated.
+  - it: refuses an admin key containing a comma
+    set:
+      admin.enabled: true
+      admin.keys: ["a,b"]
+    asserts:
+      - failedTemplate:
+          errorPattern: admin.keys entries must be non-empty and cannot contain a comma

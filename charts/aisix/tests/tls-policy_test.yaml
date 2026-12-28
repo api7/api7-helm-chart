@@ -1,0 +1,171 @@
+suite: TLS handshake policy
+release:
+  name: ci
+values:
+  - ../ci/default-values.yaml
+tests:
+  - it: defaults upstream.tls.post_quantum_key_exchange to true
+    template: configmap.yaml
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: upstream.tls.post_quantum_key_exchange
+          value: true
+
+  - it: accepts false for upstream.tls.post_quantum_key_exchange
+    template: configmap.yaml
+    set:
+      config.upstream.tls.post_quantum_key_exchange: false
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: upstream.tls.post_quantum_key_exchange
+          value: false
+
+  - it: writes config.upstream.tls.min_version and key_exchange_groups to upstream.tls
+    template: configmap.yaml
+    values:
+      - ../ci/config-values.yaml
+    asserts:
+      - isSubset:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: upstream.tls
+          content:
+            min_version: TLSv1.3
+            key_exchange_groups: [X25519MLKEM768, secp384r1]
+
+  - it: omits post_quantum_key_exchange from a listener that does not set postQuantumKeyExchange
+    template: configmap.yaml
+    values:
+      - ../ci/listeners-values.yaml
+    asserts:
+      - equal: &listenerTLSDefault
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: proxy.listeners[0].tls
+          value: &listenerFiles
+            cert_file: /etc/aisix/tls/https/tls.crt
+            key_file: /etc/aisix/tls/https/tls.key
+
+  # `set` replaces a list from a values file as a whole, so the cases below
+  # spell the listener out.
+  - it: renders listener tls.postQuantumKeyExchange as post_quantum_key_exchange
+    template: configmap.yaml
+    set:
+      listeners:
+        - name: https
+          containerPort: 3443
+          servicePort: 443
+          tls:
+            secretName: aisix-ci-proxy-tls
+            postQuantumKeyExchange: false
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: proxy.listeners[0].tls
+          value:
+            <<: *listenerFiles
+            post_quantum_key_exchange: false
+
+  - it: omits post_quantum_key_exchange for listener tls.postQuantumKeyExchange=null
+    template: configmap.yaml
+    set:
+      listeners:
+        - name: https
+          containerPort: 3443
+          servicePort: 443
+          tls:
+            secretName: aisix-ci-proxy-tls
+            postQuantumKeyExchange: null
+    asserts:
+      - equal: *listenerTLSDefault
+
+  - it: renders listener tls.minVersion and keyExchangeGroups in proxy.listeners
+    template: configmap.yaml
+    set:
+      listeners:
+        - name: https
+          containerPort: 3443
+          servicePort: 443
+          tls:
+            secretName: aisix-ci-proxy-tls
+            minVersion: TLSv1.3
+            keyExchangeGroups: [X25519MLKEM768, secp384r1]
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: proxy.listeners[0].tls
+          value:
+            <<: *listenerFiles
+            min_version: TLSv1.3
+            key_exchange_groups: [X25519MLKEM768, secp384r1]
+
+  - it: renders admin.tls.postQuantumKeyExchange as post_quantum_key_exchange
+    template: configmap.yaml
+    values:
+      - ../ci/standalone-values.yaml
+    set:
+      <<: &adminTLS
+        admin.enabled: true
+        admin.keys: [k1, k2]
+        admin.tls.secretName: admin-cert
+      admin.tls.postQuantumKeyExchange: false
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: admin.tls
+          value:
+            <<: &adminFiles
+              cert_file: /etc/aisix/admin-tls/tls.crt
+              key_file: /etc/aisix/admin-tls/tls.key
+            post_quantum_key_exchange: false
+
+  - it: renders admin.tls.minVersion and keyExchangeGroups in admin.tls
+    template: configmap.yaml
+    values:
+      - ../ci/standalone-values.yaml
+    set:
+      <<: *adminTLS
+      admin.tls.minVersion: TLSv1.3
+      admin.tls.keyExchangeGroups: [X25519MLKEM768]
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: admin.tls
+          value:
+            <<: *adminFiles
+            min_version: TLSv1.3
+            key_exchange_groups: [X25519MLKEM768]
+
+  - it: renders no handshake policy key on any TLS block when unset
+    template: configmap.yaml
+    values:
+      - ../ci/standalone-values.yaml
+      - ../ci/listeners-values.yaml
+    set: *adminTLS
+    asserts:
+      - equal: *listenerTLSDefault
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: admin.tls
+          value: *adminFiles
+      - exists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: upstream.tls.verify
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: upstream.tls.min_version
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: upstream.tls.key_exchange_groups
