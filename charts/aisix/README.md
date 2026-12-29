@@ -696,7 +696,9 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | config.cache.backend | string | `"memory"` | Legacy cache backend switch, `memory` or `redis`. `redis` requires `cache.redis`. Which cache serves a request is chosen per cache policy |
 | config.cache.redis | object | `nil` | Shared Redis for the response cache, e.g. `{mode: single}`; the redis cache is built only when this is set. Keys: `mode` (single, cluster, sentinel), `nodes`, `sentinels`, `master_name`, `database`, `tls`, `timeout_secs`. `url`, `username` and `password` go through `configSecrets` |
 | config.downstream.idle_timeout_secs | int | `0` | Seconds an idle client connection is held. 0 never closes it |
+| config.downstream.request_body_stall_timeout_secs | int | `60` | Seconds an upload may deliver nothing before it is answered `408`. A slow upload that keeps moving is never cut. 0 disables it |
 | config.downstream.sse_keepalive_interval_secs | int | `15` | Seconds between SSE keepalive comments on a stalled stream |
+| config.downstream.write_stall_timeout_secs | int | `300` | Seconds a client may take none of the response data waiting for it before it is disconnected. A silent upstream does not count. 0 disables it |
 | config.etcd.dial_timeout_ms | int | `5000` | Bound on one dial to the control plane's etcd, in milliseconds. 0 means unbounded |
 | config.etcd.request_timeout_ms | int | `nil` | Bound on one etcd request, in milliseconds. Null means unbounded |
 | config.managed.cp_ca_cert_file | string | `nil` | Extra CA bundle trusted for the control-plane connection, when it serves a private-CA certificate. Mount the file through `extraVolumes` |
