@@ -454,7 +454,10 @@ config:
     # `extraVolumes` and `extraVolumeMounts`
     file_dir: null
     # -- Seconds a starting gateway stays unready while a secret store its
-    # resources refer to does not answer. 0 does not wait
+    # resources refer to does not answer. 0 does not wait. The proxy port is
+    # not bound meanwhile, so keep it below the `startupProbe` budget
+    # (`periodSeconds` x `failureThreshold`, 300 s by default), or the kubelet
+    # restarts the container before the wait ends
     startup_wait_seconds: 60
   ## Read in control-plane mode only.
   etcd:
