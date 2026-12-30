@@ -448,6 +448,14 @@ config:
     # -- Seconds the gateway keeps accepting after SIGTERM while `/readyz`
     # reports 503. `terminationGracePeriodSeconds` must cover it
     min_drain_secs: 30
+  secrets:
+    # -- Directory that `$secret://file/<path>` references in resources are read
+    # below. Null refuses such references. Mount the Secret through
+    # `extraVolumes` and `extraVolumeMounts`
+    file_dir: null
+    # -- Seconds a starting gateway stays unready while a secret store its
+    # resources refer to does not answer. 0 does not wait
+    startup_wait_seconds: 60
   ## Read in control-plane mode only.
   etcd:
     # -- Bound on one dial to the control plane's etcd, in milliseconds. 0
