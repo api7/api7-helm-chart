@@ -444,6 +444,12 @@ config:
     idle_timeout_secs: 0
     # -- Seconds between SSE keepalive comments on a stalled stream
     sse_keepalive_interval_secs: 15
+    # -- Seconds an upload may deliver nothing before it is answered `408`.
+    # A slow upload that keeps moving is never cut. 0 disables it
+    request_body_stall_timeout_secs: 60
+    # -- Seconds a client may take none of the response data waiting for it
+    # before it is disconnected. A silent upstream does not count. 0 disables it
+    write_stall_timeout_secs: 300
   shutdown:
     # -- Seconds the gateway keeps accepting after SIGTERM while `/readyz`
     # reports 503. `terminationGracePeriodSeconds` must cover it
