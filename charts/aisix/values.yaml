@@ -287,6 +287,15 @@ config:
     # o200k, 39 MiB o200k_harmony resident). Set it to the CPUs allocated to the
     # pod, and size `resources` memory for it
     workers: null
+    # -- Places of each worker. A request in progress takes one until its answer
+    # is sent, a connection without a request takes one, and an HTTP/2 connection
+    # takes as many as it has requests in progress. When all are taken, the
+    # connection that has waited longest without a request is closed; if there is
+    # none, a new request gets 503 with `Retry-After: 1`. `/livez` and `/readyz`
+    # are always answered. At least 1, there is no value for no limit. A request
+    # in progress holds about 130 KB plus three to four times its body: size
+    # `resources` memory for it, or lower the limit
+    max_connections_per_worker: 4096
     # -- Entry-level URL rewrite rules, first match wins, e.g.
     # `[{name: per-server-mcp, match: "^/mcp-servers/([^/]+)/mcp$", rewrite: "/mcp/$1"}]`
     url_rewrites: []
