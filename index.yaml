@@ -2635,6 +2635,33 @@ entries:
     version: 3.10.0
   - apiVersion: v2
     appVersion: 3.9.27
+    created: "2026-12-31T01:00:55.956577048Z"
+    dependencies:
+    - condition: prometheus.builtin
+      name: prometheus
+      repository: https://charts.bitnami.com/bitnami
+      version: 0.5.1
+    - condition: postgresql.builtin
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 12.12.10
+    - condition: jaeger.builtin
+      name: jaeger
+      repository: https://jaegertracing.github.io/helm-charts
+      version: 4.4.7
+    description: A Helm chart for Kubernetes
+    digest: 5c54b00302f376398e0526ddb9e0316bc36cb4d1c979e436ba5b9b8b602a7a53
+    maintainers:
+    - email: support@api7.ai
+      name: API7
+      url: https://api7.ai
+    name: api7ee3
+    type: application
+    urls:
+    - https://github.com/api7/api7-helm-chart/releases/download/api7ee3-3.9.20/api7ee3-3.9.20.tgz
+    version: 3.9.20
+  - apiVersion: v2
+    appVersion: 3.9.27
     created: "2026-12-23T09:45:48.08861018Z"
     dependencies:
     - condition: prometheus.builtin
@@ -8288,4 +8315,4 @@ entries:
     urls:
     - https://github.com/api7/api7-helm-chart/releases/download/ngxdig-0.1.0/ngxdig-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-30T10:29:25.510693315Z"
+generated: "2026-12-31T01:00:55.956935146Z"
