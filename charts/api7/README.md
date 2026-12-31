@@ -1,6 +1,6 @@
 # api7ee3
 
-![Version: 3.9.19](https://img.shields.io/badge/Version-3.9.19-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 3.9.27](https://img.shields.io/badge/AppVersion-3.9.27-informational?style=flat-square)
+![Version: 3.9.20](https://img.shields.io/badge/Version-3.9.20-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 3.9.27](https://img.shields.io/badge/AppVersion-3.9.27-informational?style=flat-square)
 
 A Helm chart for Kubernetes
 
@@ -305,9 +305,11 @@ A Helm chart for Kubernetes
 | prometheus.server.persistence.enabled | bool | `true` |  |
 | prometheus.server.persistence.size | string | `"120Gi"` |  |
 | prometheus.server.rbac.create | bool | `false` |  |
+| prometheus.server.retention | string | `"14d"` |  |
 | prometheus.server.service.ports.http | int | `9090` |  |
 | prometheus.server.service.type | string | `"ClusterIP"` |  |
 | prometheus.server.serviceAccount.create | bool | `false` |  |
+| prometheus.server.updateStrategy.type | string | `"Recreate"` |  |
 | resources | object | `{}` |  |
 | securityContext | object | `{}` |  |
 | serviceAccount.annotations | object | `{}` |  |

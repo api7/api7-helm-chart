@@ -301,6 +301,8 @@ prometheus:
     existingSecret: ""  # name of existing secret to mount the path of prometheus client certs.
     enableRemoteWriteReceiver: true
     enableAdminAPI: true
+    # Keep 14 days of metrics; the sub-chart default is 10 days.
+    retention: 14d
     serviceAccount:
       create: false
     rbac:
@@ -308,6 +310,14 @@ prometheus:
     persistence:
       enabled: true
       size: 120Gi
+    # Prometheus runs as a single replica on a ReadWriteOnce PVC. With the
+    # Deployment default (RollingUpdate) every rollout that changes the pod
+    # template deadlocks: the new pod cannot attach the volume the old pod still
+    # holds (FailedAttachVolume), and the old pod is only removed once the new
+    # one is Ready. Recreate stops the old pod first. The Bitnami sub-chart
+    # documents this requirement for persistence-enabled installs.
+    updateStrategy:
+      type: Recreate
     service:
       type: ClusterIP
       ports:
