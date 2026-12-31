@@ -287,6 +287,15 @@ config:
     # o200k, 39 MiB o200k_harmony resident). Set it to the CPUs allocated to the
     # pod, and size `resources` memory for it
     workers: null
+    # -- Client connections each worker keeps open. A TCP connection counts once,
+    # whatever version it speaks and however many requests it carries, so this is
+    # no limit on requests in progress. From 15/16 of it on, those that have been
+    # idle longest are closed for new ones; if it is reached and none is idle,
+    # the new connection is closed at once, without an answer. At least 1, there
+    # is no value for no limit. Set it to the connections expected at the same
+    # time for each worker, with some room, because the kernel does not spread
+    # them evenly
+    max_connections_per_worker: 2048
     # -- Entry-level URL rewrite rules, first match wins, e.g.
     # `[{name: per-server-mcp, match: "^/mcp-servers/([^/]+)/mcp$", rewrite: "/mcp/$1"}]`
     url_rewrites: []
