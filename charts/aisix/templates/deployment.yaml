@@ -97,7 +97,8 @@ spec:
           # etcd mode is once the first configuration apply has succeeded.
           # Gating on it keeps liveness and readiness quiet for the whole of
           # boot, that wait included; `startupProbe` in values.yaml explains
-          # the budget it needs.
+          # the budget it needs. The one probe that is always sent to the proxy
+          # listener.
           startupProbe:
             httpGet:
               path: /livez
@@ -109,14 +110,17 @@ spec:
             failureThreshold: {{ .Values.startupProbe.failureThreshold }}
           {{- end }}
           {{- if .Values.readinessProbe.enabled }}
-          # /readyz answers 503 while the instance is draining and 200 once it
-          # can serve. In etcd mode this port answers nothing at all before
-          # the gateway's first configuration apply: the proxy listener the
-          # probe targets is not bound until then, so the probe sees a refused
-          # connection rather than a 503. Either way a replica the autoscaler
-          # adds joins the Service only once it has a configuration to serve
-          # from, and leaves it as soon as it starts draining — both measured
-          # on the listener that carries the traffic.
+          # /readyz answers 503 before the gateway's first configuration apply
+          # and while the instance is draining, and 200 in between. So a replica
+          # the autoscaler adds joins the Service only once it has a
+          # configuration to serve from, and leaves it as soon as it starts
+          # draining.
+          #
+          # Readiness and liveness go to the metrics listener. On the proxy
+          # listener they would share `config.proxy.max_connections_per_worker`
+          # with the clients: a worker that has reached it closes new
+          # connections, a probe's too, and the kubelet would restart a gateway
+          # that is merely full.
           #
           # It no longer withdraws an instance whose configuration watch has
           # merely gone quiet, which an idle environment does routinely and
@@ -126,10 +130,7 @@ spec:
           readinessProbe:
             httpGet:
               path: /readyz
-              port: {{ include "aisix.proxyPortName" . }}
-              {{- if include "aisix.proxyListenerTLS" . }}
-              scheme: HTTPS
-              {{- end }}
+              {{- include "aisix.healthPort" . | nindent 14 }}
             periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
             failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
           {{- end }}
@@ -137,10 +138,7 @@ spec:
           livenessProbe:
             httpGet:
               path: /livez
-              port: {{ include "aisix.proxyPortName" . }}
-              {{- if include "aisix.proxyListenerTLS" . }}
-              scheme: HTTPS
-              {{- end }}
+              {{- include "aisix.healthPort" . | nindent 14 }}
             initialDelaySeconds: {{ .Values.livenessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.livenessProbe.periodSeconds }}
             failureThreshold: {{ .Values.livenessProbe.failureThreshold }}

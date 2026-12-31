@@ -132,11 +132,11 @@ Multiple proxy listeners.
 `listeners` empty is the single-listener default and every one of these is
 inert, so a default render is unchanged.
 
-"aisix.proxyPortName" is the port the probes target: the first listener, or
-the built-in "proxy" port.
+"aisix.proxyPortName" is the port the startup probe targets: the first
+listener, or the built-in "proxy" port.
 
 "aisix.proxyListenerTLS" is non-empty when that first listener terminates TLS,
-so the probes know to speak HTTPS to it.
+so the probe knows to speak HTTPS to it.
 
 "aisix.proxyListenersJson" builds the `proxy.listeners` list of the rendered
 config file, as JSON. The gateway reads TLS material from files, so each TLS
@@ -152,6 +152,24 @@ listener points at the directory its Secret is mounted in.
 {{- define "aisix.proxyListenerTLS" -}}
 {{- if .Values.listeners }}
 {{- with (first .Values.listeners).tls }}{{ if .secretName }}true{{ end }}{{ end }}
+{{- end }}
+{{- end }}
+
+{{/*
+The port, and the scheme if it is HTTPS, of the readiness and the liveness
+probe: the metrics listener, or the proxy listener when Prometheus metrics are
+off, because the gateway has no metrics listener then.
+*/}}
+{{- define "aisix.healthPort" -}}
+{{- $metrics := dig "observability" "metrics" "prometheus" "enabled" true (.Values.config | default dict) }}
+{{- range .Values.extraEnvVars }}
+{{- if eq .name "AISIX_OBSERVABILITY__METRICS__PROMETHEUS__ENABLED" }}{{ $metrics = .value }}{{ end }}
+{{- end }}
+{{- if ne (toString $metrics) "false" }}port: metrics
+{{- else }}port: {{ include "aisix.proxyPortName" . }}
+{{- if include "aisix.proxyListenerTLS" . }}
+scheme: HTTPS
+{{- end }}
 {{- end }}
 {{- end }}
 
