@@ -714,6 +714,7 @@ rejects. New installs set the value in its own key in `values.yaml` or under
 | config.observability.log_level | string | `"warn"` | Log level: trace, debug, info, warn or error. Set `info` while diagnosing |
 | config.observability.metrics.buckets | object | `{"a2a_ttfb":null,"guardrail_latency":null,"request_e2e_latency":null,"request_ttft":null}` | Per-metric histogram bucket edges in seconds. Null keeps that metric's default buckets |
 | config.observability.metrics.client_type_rules | list | `[]` | User-Agent to `client_type` mapping rules, first match wins, e.g. `[{pattern: "^py-billing-batcher/", client: billing-batcher}]` |
+| config.observability.metrics.expire_after_idle_secs | int | `0` | Seconds without a request after which an API key's metrics are removed from the metrics endpoint and from memory. 0 keeps them until the gateway restarts, so both grow with every key ever used. 86400 (24 hours) is recommended where keys come and go; 1 to 59 is refused. Keep it longer than the longest request, stream or realtime session. A key used again counts from 0 |
 | config.observability.metrics.labels | object | `{}` | Complete optional label list per metric, e.g. `{aisix_request_ttft_seconds: [model, provider]}`. Omitted metrics keep their default labels |
 | config.observability.metrics.prometheus.enabled | bool | `true` | Serve Prometheus metrics on the metrics listener (`containerPorts.metrics`) |
 | config.observability.metrics.prometheus.path | string | `"/metrics"` | Metrics path |
