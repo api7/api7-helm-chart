@@ -309,6 +309,13 @@ config:
       # `{aisix_request_ttft_seconds: [model, provider]}`. Omitted metrics keep
       # their default labels
       labels: {}
+      # -- Seconds without a request after which an API key's metrics are removed
+      # from the metrics endpoint and from memory. 0 keeps them until the gateway
+      # restarts, so both grow with every key ever used. 86400 (24 hours) is
+      # recommended where keys come and go; 1 to 59 is refused. Keep it longer
+      # than the longest request, stream or realtime session. A key used again
+      # counts from 0
+      expire_after_idle_secs: 0
       # -- User-Agent to `client_type` mapping rules, first match wins, e.g.
       # `[{pattern: "^py-billing-batcher/", client: billing-batcher}]`
       client_type_rules: []
