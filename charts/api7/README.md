@@ -1,6 +1,6 @@
 # api7ee3
 
-![Version: 3.9.20](https://img.shields.io/badge/Version-3.9.20-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 3.9.27](https://img.shields.io/badge/AppVersion-3.9.27-informational?style=flat-square)
+![Version: 3.9.21](https://img.shields.io/badge/Version-3.9.21-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 3.9.28](https://img.shields.io/badge/AppVersion-3.9.28-informational?style=flat-square)
 
 A Helm chart for Kubernetes
 
@@ -29,7 +29,7 @@ A Helm chart for Kubernetes
 | dashboard.extraVolumes | list | `[]` |  |
 | dashboard.image.pullPolicy | string | `"Always"` |  |
 | dashboard.image.repository | string | `"api7/api7-ee-3-integrated"` |  |
-| dashboard.image.tag | string | `"3.9.27"` |  |
+| dashboard.image.tag | string | `"3.9.28"` |  |
 | dashboard.keyCertSecret | string | `""` |  |
 | dashboard.livenessProbe.failureThreshold | int | `30` |  |
 | dashboard.livenessProbe.initialDelaySeconds | int | `180` |  |
@@ -68,6 +68,7 @@ A Helm chart for Kubernetes
 | dashboard_configuration.prometheus.basic_auth.password | string | `""` |  |
 | dashboard_configuration.prometheus.basic_auth.username | string | `""` |  |
 | dashboard_configuration.prometheus.query_path_prefix | string | `""` |  |
+| dashboard_configuration.prometheus.remote_write_path | string | `"/api/v1/write"` |  |
 | dashboard_configuration.prometheus.timeout | string | `"30s"` |  |
 | dashboard_configuration.prometheus.tls.ca_file | string | `""` |  |
 | dashboard_configuration.prometheus.tls.cert_file | string | `""` |  |
@@ -126,7 +127,7 @@ A Helm chart for Kubernetes
 | developer_portal.extraVolumes | list | `[]` |  |
 | developer_portal.image.pullPolicy | string | `"Always"` |  |
 | developer_portal.image.repository | string | `"api7/api7-ee-developer-portal"` |  |
-| developer_portal.image.tag | string | `"3.9.27"` |  |
+| developer_portal.image.tag | string | `"3.9.28"` |  |
 | developer_portal.keyCertSecret | string | `""` |  |
 | developer_portal.livenessProbe.failureThreshold | int | `10` |  |
 | developer_portal.livenessProbe.initialDelaySeconds | int | `60` |  |
@@ -179,7 +180,7 @@ A Helm chart for Kubernetes
 | dp_manager.extraVolumes | list | `[]` |  |
 | dp_manager.image.pullPolicy | string | `"Always"` |  |
 | dp_manager.image.repository | string | `"api7/api7-ee-dp-manager"` |  |
-| dp_manager.image.tag | string | `"3.9.27"` |  |
+| dp_manager.image.tag | string | `"3.9.28"` |  |
 | dp_manager.livenessProbe.failureThreshold | int | `10` |  |
 | dp_manager.livenessProbe.initialDelaySeconds | int | `60` |  |
 | dp_manager.livenessProbe.periodSeconds | int | `3` |  |
@@ -252,7 +253,7 @@ A Helm chart for Kubernetes
 | file_server.extraVolumes | list | `[]` |  |
 | file_server.image.pullPolicy | string | `"Always"` |  |
 | file_server.image.repository | string | `"api7/api7-ee-file-server"` |  |
-| file_server.image.tag | string | `"3.9.27"` |  |
+| file_server.image.tag | string | `"3.9.28"` |  |
 | file_server.livenessProbe.failureThreshold | int | `10` |  |
 | file_server.livenessProbe.initialDelaySeconds | int | `60` |  |
 | file_server.livenessProbe.periodSeconds | int | `3` |  |
