@@ -470,8 +470,8 @@ A non-empty `listeners` is the complete set of proxy listeners and replaces the
 single default one: nothing binds `containerPorts.proxy`, and `service.port` /
 `service.nodePort` are not read — each entry carries its own. There is still one
 proxy Service; it publishes a port per entry. Every listener serves the same
-routes, `/livez` and `/readyz` included, so the probes target the first entry
-(over HTTPS when that entry terminates TLS; the kubelet does not verify the
+routes, `/livez` and `/readyz` included, so the startup probe targets the first
+entry (over HTTPS when that entry terminates TLS; the kubelet does not verify the
 certificate). This needs a gateway image that supports `proxy.listeners`.
 
 TLS material is read from files, so each TLS listener needs a
@@ -522,10 +522,10 @@ listeners:
       keyExchangeGroups: [X25519MLKEM768]
 ```
 
-The kubelet probes the first entry, so it has to be able to connect with this
-policy. The kubelet offers `X25519MLKEM768` from Kubernetes 1.33; on an older
-cluster the probes of a listener that accepts nothing else fail and the pod never
-becomes ready. There, put a plain-HTTP entry first in `listeners`, or add a
+The startup probe goes to the first entry, so the kubelet has to be able to
+connect with this policy. The kubelet offers `X25519MLKEM768` from Kubernetes
+1.33; on an older cluster the startup probe of a listener that accepts nothing
+else fails and the pod never becomes ready. There, put a plain-HTTP entry first in `listeners`, or add a
 classical group such as `secp256r1` to the list.
 
 `admin.tls` takes the same two settings. The gateway's outbound connections

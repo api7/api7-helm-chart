@@ -1,0 +1,74 @@
+# These suites declare no `templates`, so each case renders the whole chart, as an
+# install does: an error in any template fails it.
+suite: probes
+release:
+  name: ci
+values:
+  - ../ci/default-values.yaml
+  - ../ci/standalone-values.yaml
+tests:
+  - it: asks the metrics listener for liveness and readiness, and the proxy listener at startup
+    asserts:
+      - template: deployment.yaml
+        equal: &livenessOnMetrics
+          path: spec.template.spec.containers[0].livenessProbe.httpGet
+          value: { path: /livez, port: metrics }
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+          value: { path: /readyz, port: metrics }
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].startupProbe.httpGet
+          value: { path: /livez, port: proxy }
+
+  - it: asks the metrics listener without TLS when the proxy listener terminates it
+    values:
+      - ../ci/listeners-values.yaml
+    asserts:
+      - template: deployment.yaml
+        equal: *livenessOnMetrics
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].startupProbe.httpGet
+          value: { path: /livez, port: https, scheme: HTTPS }
+
+  - it: asks the proxy listener for everything when there is no metrics listener
+    set:
+      config.observability.metrics.prometheus.enabled: false
+    asserts:
+      - template: deployment.yaml
+        equal: &livenessOnProxy
+          path: spec.template.spec.containers[0].livenessProbe.httpGet
+          value: { path: /livez, port: proxy }
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+          value: { path: /readyz, port: proxy }
+
+  - it: speaks TLS then when the proxy listener does
+    values:
+      - ../ci/listeners-values.yaml
+    set:
+      config.observability.metrics.prometheus.enabled: false
+    asserts:
+      - template: deployment.yaml
+        equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet
+          value: { path: /livez, port: https, scheme: HTTPS }
+
+  - it: notices when an environment variable turns the metrics listener off
+    set:
+      extraEnvVars:
+        - name: AISIX_OBSERVABILITY__METRICS__PROMETHEUS__ENABLED
+          value: "false"
+    asserts:
+      - template: deployment.yaml
+        equal: *livenessOnProxy
+
+  - it: renders for a release whose values predate the key
+    set:
+      config: null
+    asserts:
+      - template: deployment.yaml
+        equal: *livenessOnMetrics
