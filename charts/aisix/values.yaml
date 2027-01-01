@@ -284,7 +284,7 @@ config:
     # the process sees — the node's, unless a CPU limit caps it. Also sizes the
     # token-estimate pool: one thread per worker, each holding one tokenizer
     # instance per encoding it has counted with (about 17 MiB cl100k, 27 MiB
-    # o200k, 39 MiB o200k_harmony resident). Set it to the CPUs allocated to the
+    # o200k resident). Set it to the CPUs allocated to the
     # pod, and size `resources` memory for it
     workers: null
     # -- Entry-level URL rewrite rules, first match wins, e.g.
